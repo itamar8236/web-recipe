@@ -2,7 +2,7 @@
 // so the recipe page can show them (with their amounts) under the step. Plain code, not a
 // model, like lib/scale.js: instant, free, works for guests. It is a best effort; what it
 // gets wrong is listed in docs/internals/08_web-ui.md → Known gaps.
-import { isUnit } from './scale';
+import { isUnit, scaleIngredient } from './scale';
 
 // Words in an ingredient line that are not its name: amounts in words, how it's cut or
 // measured, and the small words between. A line left with no other word is never matched.
@@ -68,9 +68,22 @@ function nameWords(line) {
   return words(text).filter((word) => word.length >= 3 && (EGGS.has(word) || !isUnit(word)) && !NOT_NAMES.has(word));
 }
 
+// A line with no amount whose every word the step already says ("salt" in "add the flour and
+// the salt") would only repeat the step, so it isn't shown. An amount is whatever the
+// multiplier would change, so "pinch of salt" counts; any other word ("to taste") is new.
+const SMALL_WORDS = new Set(['a', 'an', 'the', 'of', 'and', 'or', 'with', 'של', 'או', 'עם']);
+
+function addsNothing(line, stepStems) {
+  if (scaleIngredient(line, 2) !== line) return false;
+  const stepForms = new Set(stepStems.flatMap((forms) => [...forms]));
+  return words(line)
+    .filter((word) => !SMALL_WORDS.has(word))
+    .every((word) => [...stems(word)].some((form) => stepForms.has(form)));
+}
+
 // For each step, the indexes of the ingredient lines it names, in the list's order. When two
 // lines match, one through words the other also matched ("milk" in "coconut milk"), only the
-// longer name is kept.
+// longer name is kept. A line that adds nothing to the step is left out.
 export function stepIngredients(ingredients, steps) {
   const names = ingredients.map((line) => nameWords(line).map(stems));
   return steps.map((step) => {
@@ -87,6 +100,7 @@ export function stepIngredients(ingredients, steps) {
       .filter(({ matched }) => matched.size > 0)
       .filter(({ matched, index }) => !matches.some((other, otherIndex) =>
         otherIndex !== index && other.size > matched.size && [...matched].every((p) => other.has(p))))
+      .filter(({ index }) => !addsNothing(ingredients[index], stepStems))
       .map(({ index }) => index);
   });
 }

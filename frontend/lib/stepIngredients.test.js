@@ -36,6 +36,15 @@ describe('stepIngredients', () => {
       .toEqual([[0], []]);
   });
 
+  it('leaves out a line with no amount that the step already says in full', () => {
+    expect(stepIngredients(['2 כוסות קמח', 'מלח', 'פלפל שחור'], ['מערבבים את הקמח, המלח והפלפל השחור.']))
+      .toEqual([[0]]);
+    expect(stepIngredients(['Salt and pepper'], ['Season with salt and pepper.'])).toEqual([[]]);
+    // Something the step doesn't say is still worth showing.
+    expect(stepIngredients(['Salt to taste', 'Pinch of pepper', 'פלפל שחור'], ['Add salt, pepper.', 'מוסיפים פלפל.']))
+      .toEqual([[0, 1], [2]]);
+  });
+
   it('handles empty lists', () => {
     expect(stepIngredients([], ['Mix.'])).toEqual([[]]);
     expect(stepIngredients(['1 egg'], [])).toEqual([]);

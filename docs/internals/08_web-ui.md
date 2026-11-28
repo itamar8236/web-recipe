@@ -55,7 +55,9 @@ What each screen shows is in its component; these are the decisions behind them.
   lines whose names appear in it, as multiplied above, while the step's own text stays as
   written. Also code (`lib/stepIngredients.js`): words are matched without Hebrew prefixes
   (ו, ה, ב, ל, מ, כ) and plural or feminine endings, and when one line's match is part of
-  another's ("milk" in "coconut milk"), only the longer one shows.
+  another's ("milk" in "coconut milk"), only the longer one shows. A line with no amount
+  whose every word the step already says ("מלח" in "הקמח והמלח") isn't shown, since it would
+  only repeat the step; "salt to taste" still shows.
 - **Edit** writes one language at a time, the app's current one; the other is kept as is.
   The author and the calories and protein are the same in both languages. Public/private and
   the picture only change the form until Save. No AI tools here, so it stays a plain form.
