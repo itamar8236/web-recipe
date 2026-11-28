@@ -15,6 +15,7 @@ import ShareDialog from '@/components/ShareDialog';
 import { errorMessage, pickLanguage, strings } from '@/lib/i18n';
 import { hasForeignScript } from '@/lib/foreignScript';
 import { scaleIngredient } from '@/lib/scale';
+import { stepIngredients } from '@/lib/stepIngredients';
 import { recipeShareLink, recipeText, shareLink } from '@/lib/share';
 import * as api from '@/lib/api';
 import styles from './recipe.module.css';
@@ -40,6 +41,7 @@ function RecipeView() {
   const [busy, setBusy] = useState(null); // null | 'favorite' | 'delete'
   const [factor, setFactor] = useState(1);
   const [multiplyOpen, setMultiplyOpen] = useState(false);
+  const [showStepIngredients, setShowStepIngredients] = useState(false);
   // A guest's recipes are never sent anywhere, so public or private means nothing to them,
   // and the AI tools need an account. Public or private is changed in the edit form; this
   // page only says which it is.
@@ -122,6 +124,10 @@ function RecipeView() {
   const otherLang = lang === 'en' ? 'he' : 'en';
   const canTranslateFromOther = content.translated && recipe[otherLang].name && !hasForeignScript(recipe[otherLang]);
   const showForeignNotice = loggedIn && hasForeignScript(content) && (canTranslateFromOther || recipe.link);
+  // Each step's ingredients, with the amounts as multiplied above. Offered only when at least
+  // one step names an ingredient.
+  const ingredientsByStep = stepIngredients(content.ingredients, content.steps);
+  const anyStepIngredients = ingredientsByStep.some((indexes) => indexes.length > 0);
 
   async function remove() {
     setConfirmingDelete(false);
@@ -268,8 +274,32 @@ function RecipeView() {
       <section className={styles.card}>
         <h2>{t.instructions}</h2>
         <ol className={styles.steps} lang={contentLang} dir={contentDir}>
-          {content.steps.map((step, i) => <li key={i}>{step}</li>)}
+          {content.steps.map((step, i) => (
+            <li key={i}>
+              <div className={styles.step}>
+                {step}
+                {showStepIngredients && ingredientsByStep[i].length > 0 && (
+                  <ul className={styles.stepIngredients} aria-label={t.stepIngredientsLabel}>
+                    {ingredientsByStep[i].map((index) => (
+                      <li key={index}>{scaleIngredient(content.ingredients[index], factor)}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </li>
+          ))}
         </ol>
+        {/* Rarely used too, so it is off until asked for, like "Multiply the amounts". */}
+        {anyStepIngredients && (
+          <button
+            type="button"
+            className={`button secondary ${styles.multiplyOpen}`}
+            aria-pressed={showStepIngredients}
+            onClick={() => setShowStepIngredients(!showStepIngredients)}
+          >
+            {showStepIngredients ? t.hideStepIngredients : t.showStepIngredients}
+          </button>
+        )}
       </section>
 
       {(recipe.calories !== null || recipe.protein !== null) && (
