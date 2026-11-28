@@ -354,14 +354,25 @@ describe('stages for several photos', () => {
 });
 
 describe('the Workflow, end to end, for a photo', () => {
-  const geminiReply = (output) => ({ status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify(output) }] }] });
+  // The best model's answer is streamed: the output step, then how it ended.
+  const geminiStream = (output) =>
+    [
+      { index: 0, step: { type: 'model_output' }, event_type: 'step.start' },
+      { index: 0, delta: { type: 'text', text: JSON.stringify(output) }, event_type: 'step.delta' },
+      { interaction: { status: 'completed' }, event_type: 'interaction.completed' },
+    ]
+      .map((event) => `event: ${event.event_type}
+data: ${JSON.stringify(event)}
+
+`)
+      .join('');
 
   it('reads the picture with the best model, saves the recipe and deletes the file', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url, init = {}) => {
         const address = String(url);
-        if (address.endsWith('/interactions')) return new Response(JSON.stringify(geminiReply(ONE)));
+        if (address.endsWith('/interactions')) return new Response(geminiStream(ONE));
         if (address.endsWith(FILE.name) && init.method === 'DELETE') return new Response('{}');
         if (address.endsWith(FILE.name)) return new Response(JSON.stringify({ state: 'ACTIVE' }));
         throw new Error(`unexpected request: ${address}`);
@@ -382,7 +393,7 @@ describe('the Workflow, end to end, for a photo', () => {
     const recipe = await env.DB.prepare('SELECT platform, source_url FROM recipes WHERE id = ?').bind(after.recipe_id).first();
     expect(recipe).toEqual({ platform: 'photo', source_url: PHOTO_URL });
     const interactions = fetch.mock.calls.filter(([url]) => String(url).endsWith('/interactions'));
-    expect(JSON.parse(interactions[0][1].body)).toMatchObject({ model: BEST });
+    expect(JSON.parse(interactions[0][1].body)).toMatchObject({ model: BEST, stream: true });
     expect(fetch.mock.calls.some(([url, init]) => String(url).endsWith(FILE.name) && init?.method === 'DELETE')).toBe(true);
   });
 });

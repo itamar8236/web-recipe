@@ -187,10 +187,10 @@ describe('an import: the models are tried in order, and nobody is asked', () => 
     expect(await usage(SECOND)).toBe(1);
   });
 
-  it('sends the import models nothing about background mode', async () => {
+  it('streams nothing for the import models', async () => {
     const llm = answering(busy(), ANSWER);
     await run(await newJob(await insertUser()), llm);
-    for (const [args] of llm.mock.calls) expect(args.background).toBeUndefined();
+    for (const [args] of llm.mock.calls) expect(args.stream).toBeUndefined();
   });
 
   it('reaches the last model when the two before it are busy or out', async () => {
@@ -309,8 +309,8 @@ describe('when the user asked for the best model', () => {
     const llm = answering(ANSWER);
     expect(await run(job, llm)).toEqual({ output: ANSWER, model: BEST });
     expect(modelsUsed(llm)).toEqual([BEST]);
-    // It can take minutes on a video, so it runs in Google's background mode.
-    expect(llm.mock.calls[0][0]).toMatchObject({ ...REQUEST, background: true });
+    // It can take minutes on a video, so its answer is streamed.
+    expect(llm.mock.calls[0][0]).toMatchObject({ ...REQUEST, stream: true });
     expect(await usage(BEST)).toBe(1);
     expect((await reload(job)).used_best).toBe(1);
   });
@@ -320,7 +320,7 @@ describe('when the user asked for the best model', () => {
     const llm = answering(busy(), ANSWER);
     expect(await run(job, llm)).toEqual({ output: ANSWER, model: FIRST });
     expect(modelsUsed(llm)).toEqual([BEST, FIRST]);
-    expect(llm.mock.calls[1][0].background).toBeUndefined();
+    expect(llm.mock.calls[1][0].stream).toBeUndefined();
     expect(await usage(BEST)).toBe(1);
     expect((await reload(job)).used_best).toBe(1);
   });

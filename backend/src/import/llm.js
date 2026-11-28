@@ -14,6 +14,9 @@ const API_REVISION = '2026-05-20';
 // Video calls have taken over 5 minutes. A request must end before its Workflow step
 // (15 minutes, workflow.js) gives up, or the retry overlaps a call that is still running.
 const REQUEST_TIMEOUT_MS = 14 * 60 * 1000;
+// A photo is usually read in a minute or two, so one that takes longer than this goes on to
+// the next model instead of keeping the user waiting (05_models.md → Time limits).
+const PHOTO_TIMEOUT_MS = 3 * 60 * 1000;
 
 const DEFAULT_RETRY_DELAY_MS = 20 * 1000;
 const MAX_RETRY_DELAY_MS = 60 * 1000;
@@ -108,7 +111,7 @@ function imageParts(images) {
   return parts.flatMap((part, index) => [{ type: 'text', text: `Picture ${index + 1}:` }, part]);
 }
 
-function requestBody({ model, prompt, schema, videoUrl, videoType, images = [], pageUrl, background }) {
+function requestBody({ model, prompt, schema, videoUrl, videoType, images = [], pageUrl, stream }) {
   const input = [...imageParts(images), { type: 'text', text: prompt }];
   // No media resolution for a video: Google's docs don't say a YouTube link accepts it, and
   // a refused field would look like a refused video. An uploaded file is sent with its type,
@@ -120,7 +123,7 @@ function requestBody({ model, prompt, schema, videoUrl, videoType, images = [], 
     response_format: { type: 'text', mime_type: 'application/json', schema },
     // A page that turned the Worker away is opened by Google itself; its address is in the prompt.
     ...(pageUrl && { tools: [{ type: 'url_context' }] }),
-    ...(background && { background: true }),
+    ...(stream && { stream: true }),
   };
 }
 
@@ -187,8 +190,9 @@ function failureFrom(status, text, { model, media }) {
   if (status === 429) return quotaErrorFrom(text);
   const detail = googleReason(status, text);
   if (status === 503) return new ModelBusyError(detail);
-  // Cloudflare's own answer, not Google's: Google sent nothing back for about 100 s, the
-  // longest Cloudflare waits. A slow model does that on most videos, and trying it again
+  // Cloudflare's own answer, not Google's: Google sent nothing back for 125 s, the longest
+  // Cloudflare waits (not configurable on the free plan). A slow model does that on many
+  // videos unless its answer is streamed, and trying it again
   // would only wait again, so the request moves on to the next model, like a busy one.
   if (status === 524) return new ModelBusyError(detail);
   // A rejected request won't get better by itself, so only a server error is tried again.
@@ -207,34 +211,65 @@ const headersFor = (env) => ({
   'Api-Revision': API_REVISION,
 });
 
-// A request in Google's background mode answers at once with an id and keeps running at
-// Google, so no connection has to stay open past Cloudflare's ~100 s (see 524 above). Its
-// answer is then asked for, sooner at first and every 30 s after, which keeps a 14-minute
-// wait to about 30 requests, under the Workers free plan's 50 per step.
-const POLL_TIMEOUT_MS = 30 * 1000;
-
-async function waitInBackground({ env, model, id, startedAt, pollMs }) {
-  const url = `${ENDPOINT}/${encodeURIComponent(id)}`;
-  for (let poll = 1; ; poll++) {
-    if (Date.now() - startedAt > REQUEST_TIMEOUT_MS) {
-      throw new ImportError('llm_error', { retryable: true, detail: `Gemini background request ${id} still running after ${REQUEST_TIMEOUT_MS / 60000} minutes` });
-    }
-    await sleep(Math.min(poll * pollMs, 6 * pollMs));
-    let response;
-    try {
-      response = await fetch(url, { signal: AbortSignal.timeout(POLL_TIMEOUT_MS), headers: headersFor(env) });
-    } catch (error) {
-      throw new ImportError('llm_error', { retryable: true, detail: `Gemini background check failed: ${error.name}: ${error.message}` });
-    }
-    if (!response.ok) {
-      const text = await response.text().catch(() => '');
-      console.log(`LLM call failed: model=${model} background check status=${response.status}\n${text.slice(0, 2000)}`);
-      // The video was already taken when the request started, so this is never about it.
-      throw failureFrom(response.status, text, { model, media: null });
-    }
-    const interaction = await response.json().catch(() => null);
-    if (interaction?.status !== 'in_progress') return interaction;
+// A streamed answer comes as server-sent events: `step.start` opens a step (thought, model
+// output, the URL tool's call and result), `step.delta` adds to it (text, or the tool's
+// fields), and `interaction.completed` carries the status and usage but no steps. Google
+// sends a `: keep-alive` line every 15 s while the model thinks, so the connection never
+// goes 125 s without a byte, Cloudflare's cut-off (see 524 above). The steps are put back
+// together into the shape a plain answer has.
+function applyEvent(interaction, event) {
+  if (event.interaction) Object.assign(interaction, event.interaction);
+  if (event.event_type === 'interaction.status_update' && event.status) interaction.status = event.status;
+  if (event.event_type === 'error') {
+    interaction.status = 'failed';
+    interaction.errors = [event.error ?? event];
   }
+  if (event.event_type === 'step.start') interaction.steps[event.index] = { ...event.step };
+  if (event.event_type === 'step.delta') {
+    const step = (interaction.steps[event.index] ??= {});
+    const { type, ...fields } = event.delta ?? {};
+    // A thought's signature is only needed to continue a conversation, which an import never does.
+    delete fields.signature;
+    if (type === 'text') {
+      step.content ??= [{ type: 'text', text: '' }];
+      step.content[0].text += fields.text ?? '';
+    } else {
+      Object.assign(step, fields);
+    }
+  }
+}
+
+async function readStream(response) {
+  const interaction = { steps: [] };
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffered = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (value) buffered += value;
+    // Events end with a blank line; the last piece may still be incomplete.
+    const blocks = buffered.split(/\r?\n\r?\n/);
+    buffered = done ? '' : blocks.pop();
+    for (const block of blocks) {
+      const data = block
+        .split(/\r?\n/)
+        .filter((line) => line.startsWith('data:'))
+        .map((line) => line.slice(5).trim())
+        .join('\n');
+      if (!data || data === '[DONE]') continue;
+      try {
+        applyEvent(interaction, JSON.parse(data));
+      } catch {
+        // A line that isn't JSON says nothing about the answer.
+      }
+    }
+    if (done) break;
+  }
+  interaction.steps = interaction.steps.filter(Boolean);
+  // A stream that ended before Google said how it went is a dropped request.
+  if (!interaction.status || interaction.status === 'in_progress') {
+    throw new ImportError('llm_error', { retryable: true, detail: 'Gemini stream ended before the answer was complete' });
+  }
+  return interaction;
 }
 
 // Sends one request and returns the model's answer as parsed JSON. Throws QuotaError,
@@ -242,9 +277,9 @@ async function waitInBackground({ env, model, id, startedAt, pollMs }) {
 // problems, bad_result for an answer that can't be read). `videoUrl` is a YouTube link or
 // an uploaded file's uri (then with `videoType`); `images` are uploaded photos ({ uri,
 // mimeType }, in order). `pageUrl` is a web page Google opens itself with its URL tool (throwing
-// ImportError source_blocked when it can't). `background: true` runs it in Google's background mode (only the best
-// model, models.js); `pollMs` is swapped in tests.
-export async function callModel({ env, model, prompt, schema, videoUrl, videoType, images = [], pageUrl = null, background = false, pollMs = 5000 }) {
+// ImportError source_blocked when it can't). `stream: true` streams the answer (only the best
+// model, models.js), so a slow answer isn't cut at 125 s.
+export async function callModel({ env, model, prompt, schema, videoUrl, videoType, images = [], pageUrl = null, stream = false }) {
   // Sending nothing without a key: a mistake must never reach Google half-configured.
   if (!env.GEMINI_API_KEY) throw new ImportError('llm_error', { detail: 'GEMINI_API_KEY is not set' });
 
@@ -255,19 +290,26 @@ export async function callModel({ env, model, prompt, schema, videoUrl, videoTyp
   const media = images.length ? `image=${images.map((image) => image.mimeType).join(',')}` : pageUrl ? `page=${pageUrl}` : `video=${videoUrl ?? 'none'}`;
   console.log(`LLM call: model=${model} ${media}\n${prompt}`);
   const startedAt = Date.now();
+  const timeoutMs = images.length ? PHOTO_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
+  const failed = (error) => {
+    const detail = `Gemini request failed: ${error.name}: ${error.message}`;
+    console.log(`LLM call failed: model=${model} ${detail}`);
+    // A photo taking too long goes on to the next model, like a busy one. Its request
+    // reached Google, so it stays counted.
+    if (images.length && error.name === 'TimeoutError') return new ModelBusyError(`${model} took over ${timeoutMs / 1000} s on a photo`);
+    return new ImportError('llm_error', { retryable: true, detail });
+  };
 
   let response;
   try {
     response = await fetch(ENDPOINT, {
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
       method: 'POST',
       headers: headersFor(env),
-      body: JSON.stringify(requestBody({ model, prompt, schema, videoUrl, videoType, images, pageUrl, background })),
+      body: JSON.stringify(requestBody({ model, prompt, schema, videoUrl, videoType, images, pageUrl, stream })),
     });
   } catch (error) {
-    const detail = `Gemini request failed: ${error.name}: ${error.message}`;
-    console.log(`LLM call failed: model=${model} ${detail}`);
-    throw new ImportError('llm_error', { retryable: true, detail });
+    throw failed(error);
   }
   if (!response.ok) {
     // Google's error text says why; it never contains the key.
@@ -276,15 +318,20 @@ export async function callModel({ env, model, prompt, schema, videoUrl, videoTyp
     throw failureFrom(response.status, text, { model, media: videoUrl || images.length > 0 });
   }
 
-  let interaction = await response.json().catch(() => null);
-  if (background && interaction?.status === 'in_progress') {
-    if (!interaction.id) throw new ImportError('llm_error', { retryable: true, detail: 'Gemini background request answered without an id' });
-    interaction = await waitInBackground({ env, model, id: interaction.id, startedAt, pollMs });
+  let interaction;
+  if (stream) {
+    try {
+      interaction = await readStream(response);
+    } catch (error) {
+      if (error instanceof ImportError) throw error;
+      throw failed(error);
+    }
+  } else {
+    interaction = await response.json().catch(() => null);
   }
   if (interaction?.status && interaction.status !== 'completed') {
-    // Google's own reasons, when it gives them. A background request over the model's quota
-    // isn't refused with a 429: it fails with RESOURCE_EXHAUSTED, which says nothing of a
-    // day or a minute, so it is read as a short limit (the import goes on with other models).
+    // Google's own reasons, when it gives them. RESOURCE_EXHAUSTED says nothing of a day or
+    // a minute, so it is read as a short limit (the import goes on with other models).
     const errors = Array.isArray(interaction.errors) ? interaction.errors : [];
     const reason = errors.length ? `: ${JSON.stringify(errors).slice(0, 500)}` : '';
     const detail = `Gemini answered with status ${interaction.status}${reason}`;
@@ -292,7 +339,7 @@ export async function callModel({ env, model, prompt, schema, videoUrl, videoTyp
     if (errors.some((error) => error?.code === 'RESOURCE_EXHAUSTED')) throw new QuotaError({ daily: false, retryDelayMs: DEFAULT_RETRY_DELAY_MS });
     throw new ImportError('llm_error', { retryable: true, detail });
   }
-  console.log(`LLM answer: model=${model} in ${Date.now() - startedAt} ms${background ? ' (background)' : ''}, ${usageLine(interaction?.usage)}`);
+  console.log(`LLM answer: model=${model} in ${Date.now() - startedAt} ms${stream ? ' (streamed)' : ''}, ${usageLine(interaction?.usage)}`);
   if (pageUrl) refuseUnopenedPage(interaction);
   return parseOutput(outputText(interaction));
 }
