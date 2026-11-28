@@ -36,14 +36,8 @@ asked**. Every link the admin imports asks for it too.
   and a Retry.
 - **The admin** (`users.is_admin = 1`, not while acting as another user) has no per-user
   limit: their rows are still marked `used_best`, but only the shared count stops them.
-- **Over its quota in background mode**, Google doesn't answer 429: the request fails at once
-  with `RESOURCE_EXHAUSTED` in its errors, which is read as a short rate limit, so the import
-  goes on with the other models.
-- **Background mode**: the best model runs with `background: true`. Google answers at once
-  with an id and the stage polls for the answer with growing waits, staying under the free
-  plan's subrequests per Workflow step, so no request stays open long enough for
-  Cloudflare's cut-off (below). Only the best model uses it (Google lists background mode
-  only for some models). Its log line says `(background)`, so its times can be compared.
+- **Streamed**: the best model's answer is streamed (`stream: true`), so a slow one isn't
+  cut at 125 s ([Streaming](#streaming)). Its log line says `(streamed)`.
 
 ## Quota
 
@@ -78,11 +72,35 @@ the same run. It does cost one of the model's daily requests ([Quota](#quota)). 
 - No wait has jitter: there are too few users for retries to pile up, and a Workflow must
   sleep the same on every replay. Google's Batch API is not used: its results can take hours.
 
-**Cloudflare's ~100 s cut-off (524).** A request to Google that sends nothing back for about
-100 s is ended by Cloudflare, which Gemini's error shows as `524`. The stronger models can
-take minutes on a short video while the small one answers in seconds, so a 524 is treated
-like a busy model: the next model is tried at once. Its request stays counted, since Google
-ran it.
+**Cloudflare's 125 s cut-off (524).** A request to Google that sends nothing back for 125 s
+is ended by Cloudflare, which Gemini's error shows as `524`; only Enterprise zones can raise
+it. The stronger models can take minutes on a short video while the small one answers in
+seconds, so a 524 is treated like a busy model: the next model is tried at once. Its request
+stays counted, since Google ran it. A streamed answer never hits it ([Streaming](#streaming)).
+
+**Time limits.** A call with photos gets 3 minutes, then goes on to the next model like a
+busy one (its request stays counted): the user is waiting, and a photo is read in well under
+two (the best model took up to 80 s). Anything else gets 14 minutes, inside the Workflow
+step's 15, so a best-model re-scan of a hard video can use it all.
+
+## Streaming
+
+Only the best model streams. Google sends the answer as server-sent events, with a
+`: keep-alive` line every 15 s while the model thinks, so the connection is never quiet for
+125 s: a 3.8-flash video answer that took 6 minutes came through with no gap over 15 s
+(dev key, 2026-11-28). `llm.js` rebuilds the steps (output text, the URL tool's result) from
+the events, because the final `interaction.completed` event carries only the status and
+usage. It is **one request** in Google's count, and reading it costs almost no CPU: Google
+sends a few dozen small events, and waiting isn't CPU time.
+
+**Why not background mode** (used until 2026-11): Google counted one background request as
+about 6 to 7 against the best model's 5 a minute and 20 a day, so on the free tier every one
+failed with `RESOURCE_EXHAUSTED`, even on an unused project (dev key, 2026-11-28), and
+`gemini-4-hydrogen` answered nothing from 2026-11-23 on.
+
+**Other models may stream later**: the usual import models could pass `stream: true` too, so
+their slow videos finish instead of ending on a 524 and the small model. They don't yet: a
+524 already moves on at once, and the AI tools' short answers gain nothing.
 
 ## Models that can't run
 
@@ -114,6 +132,9 @@ logs the same way. Where to read the logs: [Deploy → Logs](../operations/01_de
   resting a busy model for a while.
 - Photo imports share the best model's daily requests with re-scans, so on a busy day most
   photo imports use the usual models.
+- Only the best model streams, so a usual model that takes over 125 s on a video still ends
+  on a 524, which uses one of its daily requests, and the import goes on with the next model
+  ([Streaming](#streaming)).
 - When every import model is out for the day, a new import is refused with `quota` before
   it starts, even if the fallback model could have read its text.
 - A scan that asked for the best model doesn't say when another model answered instead;

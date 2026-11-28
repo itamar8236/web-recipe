@@ -306,86 +306,153 @@ describe('callModel: 429', () => {
   });
 });
 
-describe('callModel: background mode', () => {
-  const running = { id: 'v1_abc', status: 'in_progress' };
-  // Answers the POST with `first`, then each check with the next of `checks`.
-  const google = (first, ...checks) => {
-    const queue = [...checks];
+describe('callModel: streaming', () => {
+  // Google's server-sent events, shaped like a real streamed answer (2026-11-28): a
+  // keep-alive comment, the interaction, a thought, the output in pieces, then the end.
+  const sse = (...events) => events.map((event) => (typeof event === 'string' ? `${event}\n\n` : `event: ${event.event_type}\ndata: ${JSON.stringify(event)}\n\n`)).join('');
+  const created = { interaction: { id: 'v1_abc', model: 'some-model' }, event_type: 'interaction.created' };
+  const started = (index, type) => ({ index, step: { type }, event_type: 'step.start' });
+  const text = (index, piece) => ({ index, delta: { text: piece, type: 'text' }, event_type: 'step.delta' });
+  const completed = (status = 'completed', extra = {}) => ({ interaction: { id: 'v1_abc', status, usage: { total_input_tokens: 7, total_output_tokens: 3 }, ...extra }, event_type: 'interaction.completed' });
+  const answer = (...pieces) =>
+    sse(
+      created,
+      ': keep-alive',
+      started(0, 'thought'),
+      { index: 0, delta: { signature: 'abc', type: 'thought_signature' }, event_type: 'step.delta' },
+      started(1, 'model_output'),
+      ...pieces.map((piece) => text(1, piece)),
+      completed(),
+      'event: done\ndata: [DONE]',
+    );
+  // Sends `body` in chunks of `size` characters, so events arrive split across reads.
+  const streamed = (body, size = 7) =>
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url, options = {}) => {
-        const body = options.method === 'POST' ? first : queue.length > 1 ? queue.shift() : queue[0];
-        return body instanceof Response ? body : new Response(JSON.stringify(body));
+      vi.fn(async () => {
+        const bytes = new TextEncoder().encode(body);
+        const stream = new ReadableStream({
+          start(controller) {
+            for (let at = 0; at < bytes.length; at += size) controller.enqueue(bytes.slice(at, at + size));
+            controller.close();
+          },
+        });
+        return new Response(stream, { headers: { 'content-type': 'text/event-stream' } });
       }),
     );
-  };
-  const background = (extra = {}) => call({ videoUrl: VIDEO, background: true, pollMs: 1, ...extra });
+  const stream = (extra = {}) => call({ videoUrl: VIDEO, stream: true, ...extra });
 
   it('is off unless asked for', async () => {
     respond(interaction('{"status":"none"}'));
     await call();
+    expect(sentBody()).not.toHaveProperty('stream');
     expect(sentBody()).not.toHaveProperty('background');
   });
 
-  it('asks for it, then checks the request by its id until it is done, and reads the answer', async () => {
-    google(running, running, running, { ...interaction('{"status":"one"}'), id: 'v1_abc' });
-    expect(await background()).toEqual({ status: 'one' });
-    expect(sentBody()).toMatchObject({ background: true, model: 'some-model' });
-    const checks = fetch.mock.calls.slice(1);
-    expect(checks).toHaveLength(3);
-    for (const [url, options] of checks) {
-      expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/interactions/v1_abc');
-      expect(options.method).toBeUndefined();
-      expect(options.headers['x-goog-api-key']).toBe('fake-gemini-key');
-    }
-    expect(log.mock.calls.at(-1)[0]).toMatch(/^LLM answer: model=some-model in \d+ ms \(background\), no usage reported$/);
-  });
-
-  it('reads an answer that is done at once, with no check', async () => {
-    google(interaction('{"status":"none"}'));
-    expect(await background()).toEqual({ status: 'none' });
+  it('asks for it in one request and puts the answer back together from its pieces', async () => {
+    streamed(answer('{"sta', 'tus":"o', 'ne"}'));
+    expect(await stream()).toEqual({ status: 'one' });
     expect(fetch).toHaveBeenCalledTimes(1);
+    expect(sentBody()).toMatchObject({ stream: true, model: 'some-model' });
+    expect(log.mock.calls.at(-1)[0]).toMatch(/^LLM answer: model=some-model in \d+ ms \(streamed\), input tokens 7, output tokens 3$/);
   });
 
-  it('treats a request that failed at Google as temporary', async () => {
-    google(running, { id: 'v1_abc', status: 'failed' });
-    await expect(background()).rejects.toMatchObject({ code: 'llm_error', retryable: true, detail: 'Gemini answered with status failed' });
+  it('reads events that arrive in one piece or split anywhere', async () => {
+    for (const size of [1, 3, 10_000]) {
+      streamed(answer('{"status":', '"none"}'), size);
+      expect(await stream()).toEqual({ status: 'none' });
+    }
   });
 
-  it('logs Google’s reasons for a failed request', async () => {
-    google(running, { id: 'v1_abc', status: 'failed', errors: [{ message: 'Internal', code: 'INTERNAL' }] });
-    await expect(background()).rejects.toMatchObject({ code: 'llm_error', retryable: true, detail: 'Gemini answered with status failed: [{"message":"Internal","code":"INTERNAL"}]' });
+  it('reads the URL tool’s result from its streamed step', async () => {
+    const opened = { index: 1, delta: { type: 'url_context_result', result: [{ url: 'https://example.com/r', status: 'success' }], is_error: false }, event_type: 'step.delta' };
+    streamed(sse(created, started(0, 'url_context_call'), { index: 1, step: { type: 'url_context_result' }, event_type: 'step.start' }, opened, started(2, 'model_output'), text(2, '{"status":"none"}'), completed()));
+    expect(await stream({ videoUrl: undefined, pageUrl: 'https://example.com/r' })).toEqual({ status: 'none' });
   });
 
-  // What Google really answered (2026-11-23) when the best model's quota was used up.
-  it('reads a request that failed with RESOURCE_EXHAUSTED as a short quota limit', async () => {
-    const exhausted = { message: 'There was a problem processing your request. You will only be charged for tokens successfully generated.', code: 'RESOURCE_EXHAUSTED' };
-    google(running, { id: 'v1_abc', status: 'failed', steps: [], errors: [exhausted] });
-    const error = await background().catch((e) => e);
+  it('still refuses a page the URL tool could not open', async () => {
+    const blocked = { index: 1, delta: { type: 'url_context_result', result: [{ url: 'https://example.com/r', status: 'error' }] }, event_type: 'step.delta' };
+    streamed(sse(created, { index: 1, step: { type: 'url_context_result' }, event_type: 'step.start' }, blocked, started(2, 'model_output'), text(2, '{"status":"none"}'), completed()));
+    await expect(stream({ videoUrl: undefined, pageUrl: 'https://example.com/r' })).rejects.toMatchObject({ code: 'source_blocked' });
+  });
+
+  it('treats a stream that ends before the answer is complete as temporary', async () => {
+    streamed(sse(created, started(0, 'model_output'), text(0, '{"status":')));
+    await expect(stream()).rejects.toMatchObject({ code: 'llm_error', retryable: true, detail: 'Gemini stream ended before the answer was complete' });
+  });
+
+  it('logs Google’s reasons for a request that failed during the stream', async () => {
+    streamed(sse(created, completed('failed', { errors: [{ message: 'Internal', code: 'INTERNAL' }] })));
+    await expect(stream()).rejects.toMatchObject({ code: 'llm_error', retryable: true, detail: 'Gemini answered with status failed: [{"message":"Internal","code":"INTERNAL"}]' });
+  });
+
+  it('reads an error event as a failed request', async () => {
+    streamed(sse(created, { error: { message: 'Overloaded', code: 'UNAVAILABLE' }, event_type: 'error' }));
+    await expect(stream()).rejects.toMatchObject({ code: 'llm_error', retryable: true, detail: 'Gemini answered with status failed: [{"message":"Overloaded","code":"UNAVAILABLE"}]' });
+  });
+
+  it('reads RESOURCE_EXHAUSTED as a short quota limit', async () => {
+    streamed(sse(created, completed('failed', { errors: [{ message: 'There was a problem processing your request.', code: 'RESOURCE_EXHAUSTED' }] })));
+    const error = await stream().catch((e) => e);
     expect(error).toBeInstanceOf(QuotaError);
     expect(error.daily).toBe(false);
   });
 
-  it('treats a failed check like any failed call', async () => {
-    google(running, new Response(JSON.stringify({ error: { message: 'high demand' } }), { status: 503 }));
-    await expect(background()).rejects.toBeInstanceOf(ModelBusyError);
+  it('treats a refused request like any failed call, before any stream', async () => {
+    respond({ error: { message: 'high demand' } }, 503);
+    await expect(stream()).rejects.toBeInstanceOf(ModelBusyError);
   });
+});
 
-  it('fails as temporary when the start has no id to check', async () => {
-    google({ status: 'in_progress' });
-    await expect(background()).rejects.toMatchObject({ code: 'llm_error', retryable: true });
-    expect(fetch).toHaveBeenCalledTimes(1);
-  });
-
-  it('waits longer between checks, up to six times the first wait', async () => {
-    const waits = [];
-    vi.spyOn(globalThis, 'setTimeout').mockImplementation((fn, ms) => {
-      waits.push(ms);
-      fn();
-      return 0;
+describe('callModel: how long it may take', () => {
+  const PHOTO = { uri: 'https://generativelanguage.googleapis.com/v1beta/files/p1', mimeType: 'image/jpeg' };
+  let timeouts;
+  beforeEach(() => {
+    timeouts = [];
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      timeouts.push(ms);
+      return real(ms);
     });
-    google(running, running, running, running, running, running, running, running, interaction('{"status":"none"}'));
-    await background({ pollMs: 10 });
-    expect(waits.filter((ms) => ms <= 60)).toEqual([10, 20, 30, 40, 50, 60, 60, 60]);
+  });
+  const timedOut = () =>
+    vi.stubGlobal('fetch', async () => {
+      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+    });
+
+  it('gives a photo 3 minutes and anything else 14', async () => {
+    respond(interaction('{"status":"none"}'));
+    await call({ images: [PHOTO] });
+    await call({ videoUrl: VIDEO });
+    await call({ videoUrl: VIDEO, stream: true }).catch(() => {});
+    expect(timeouts).toEqual([3 * 60 * 1000, 14 * 60 * 1000, 14 * 60 * 1000]);
+  });
+
+  it('moves a photo that took too long on to the next model, like a busy one', async () => {
+    timedOut();
+    const error = await call({ images: [PHOTO], stream: true }).catch((e) => e);
+    expect(error).toBeInstanceOf(ModelBusyError);
+    expect(error.detail).toBe('some-model took over 180 s on a photo');
+  });
+
+  it('keeps a video that took too long a temporary failure', async () => {
+    timedOut();
+    await expect(call({ videoUrl: VIDEO, stream: true })).rejects.toMatchObject({ code: 'llm_error', retryable: true });
+  });
+
+  it('moves a photo on when its stream stops in the middle', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        const stream = new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(': keep-alive\n\n'));
+            controller.error(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+          },
+        });
+        return new Response(stream);
+      }),
+    );
+    await expect(call({ images: [PHOTO], stream: true })).rejects.toBeInstanceOf(ModelBusyError);
   });
 });

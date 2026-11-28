@@ -219,9 +219,9 @@ async function callBest(job, deps, request) {
     job.used_best = 1;
     job.quota_day = day;
   }
-  // The best model can take several minutes on a video, so it runs in Google's background
-  // mode (llm.js), which no Cloudflare timeout cuts.
-  const result = await callUnlessOut({ env, llm, model: env.LLM_BEST_MODEL, request: { ...request, background: true } });
+  // The best model can take several minutes on a video, so its answer is streamed (llm.js):
+  // Google's keep-alives stop Cloudflare cutting it at 125 s, and it is still one request.
+  const result = await callUnlessOut({ env, llm, model: env.LLM_BEST_MODEL, request: { ...request, stream: true } });
   if (result.out && !result.sent && !alreadyCounted) await giveBackBestUse(env, job);
   return result;
 }
