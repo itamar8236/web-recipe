@@ -79,8 +79,9 @@ seconds, so a 524 is treated like a busy model: the next model is tried at once.
 stays counted, since Google ran it. A streamed answer never hits it ([Streaming](#streaming)).
 
 **Time limits.** A call with photos gets 3 minutes, then goes on to the next model like a
-busy one (its request stays counted): the user is waiting, and a photo is read in well under
-two (the best model took up to 80 s). Anything else gets 14 minutes, inside the Workflow
+busy one (its request stays counted): the user is waiting, and a photo is usually read in a
+minute or two (dev key, 2026-11: the best model up to 80 s, `gemini-3.8-flash` 64 to 117 s,
+once over 3 minutes on one page that `gemini-3.6-flash` then read in 29 s). Anything else gets 14 minutes, inside the Workflow
 step's 15, so a best-model re-scan of a hard video can use it all.
 
 ## Streaming

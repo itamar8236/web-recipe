@@ -14,8 +14,8 @@ const API_REVISION = '2026-05-20';
 // Video calls have taken over 5 minutes. A request must end before its Workflow step
 // (15 minutes, workflow.js) gives up, or the retry overlaps a call that is still running.
 const REQUEST_TIMEOUT_MS = 14 * 60 * 1000;
-// A photo is read in well under two minutes (the best model took up to 80 s in 2026-11), so
-// one that takes longer goes on to the next model instead of keeping the user waiting.
+// A photo is usually read in a minute or two, so one that takes longer than this goes on to
+// the next model instead of keeping the user waiting (05_models.md → Time limits).
 const PHOTO_TIMEOUT_MS = 3 * 60 * 1000;
 
 const DEFAULT_RETRY_DELAY_MS = 20 * 1000;
