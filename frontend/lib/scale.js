@@ -113,7 +113,7 @@ export function formatAmount(value) {
   return String(Math.round(value * 10) / 10);
 }
 
-const isUnit = (word) => word.toLowerCase() in UNITS || word.toLowerCase() in SINGULARS && SINGULARS[word.toLowerCase()] in UNITS;
+export const isUnit = (word) => word.toLowerCase() in UNITS || word.toLowerCase() in SINGULARS && SINGULARS[word.toLowerCase()] in UNITS;
 const isNoun = (word) => word.toLowerCase() in NOUNS || SINGULARS[word.toLowerCase()] in NOUNS;
 
 // The unit (or, with `nouns`, counted thing) right after position `index`, maybe after one

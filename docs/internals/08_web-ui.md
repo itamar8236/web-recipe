@@ -50,6 +50,14 @@ What each screen shows is in its component; these are the decisions behind them.
   not a model: instant, free and the same every time, and a wrong line is easy to spot.
   Only lines with an amount change ("salt to taste" stays); the steps keep the recipe's own
   amounts. An amount only in words it can't rewrite ("מיץ מלימון אחד") gets "(×2)" added.
+  "Show the amounts in each step" is a quiet toggle under the steps, off on every visit and
+  offered only when some step names an ingredient. It lists under each step the ingredient
+  lines whose names appear in it, as multiplied above, while the step's own text stays as
+  written. Also code (`lib/stepIngredients.js`): words are matched without Hebrew prefixes
+  (ו, ה, ב, ל, מ, כ) and plural or feminine endings, and when one line's match is part of
+  another's ("milk" in "coconut milk"), only the longer one shows. A line with no amount
+  whose every word the step already says ("מלח" in "הקמח והמלח") isn't shown, since it would
+  only repeat the step; "salt to taste" still shows.
 - **Edit** writes one language at a time, the app's current one; the other is kept as is.
   The author and the calories and protein are the same in both languages. Public/private and
   the picture only change the form until Save. No AI tools here, so it stays a plain form.
@@ -172,3 +180,7 @@ installable. The service worker caches no pages; it only receives shares. Needs 
     ("250ml measuring cup"); percents, temperatures, times and sizes after the first amount
     (cm, inch) are kept.
   - A Hebrew number word becomes digits ("שתי כוסות" ×2 → "4 כוסות").
+- The amounts in the steps go by shared words, so they can miss or add a line: a step that
+  says "the dough" or "the dry ingredients" names none; "the oil" shows both "olive oil" and
+  "canola oil"; an ingredient used twice (half now, half later) shows its full amount in both
+  steps; and a Hebrew word that starts with ש as a prefix ("שהבצל") isn't matched.
