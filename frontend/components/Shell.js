@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './Auth';
 import { LanguageProvider, useLanguage } from './Language';
 import Header from './Header';
 import LoginScreen from './LoginScreen';
+import PendingScreen from './PendingScreen';
 import { errorMessage } from '@/lib/i18n';
 import styles from './Shell.module.css';
 
@@ -36,6 +37,7 @@ function Page({ children }) {
           </div>
         )}
         {status === 'anonymous' && <LoginScreen />}
+        {status === 'pending' && <PendingScreen />}
         {(status === 'user' || status === 'guest') && children}
       </main>
     </>

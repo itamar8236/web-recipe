@@ -5,8 +5,11 @@ import * as api from '@/lib/api';
 
 // status: 'loading' (asking the backend), 'error' (the backend couldn't say; `error`
 // holds why), 'anonymous' (show the login screen), 'guest' (full app, nothing saved), or
-// 'user' (logged in).
+// 'user' (logged in), or 'pending' (logged in, but the admin hasn't approved the sign-up
+// yet, so only the waiting screen shows).
 const AuthContext = createContext(null);
+
+const loggedIn = (user) => ({ status: user.pending ? 'pending' : 'user', user });
 
 export function AuthProvider({ children }) {
   const [auth, setAuth] = useState({ status: 'loading', user: null });
@@ -17,7 +20,7 @@ export function AuthProvider({ children }) {
     let cancelled = false;
     api.getMe().then(
       (user) => {
-        if (!cancelled) setAuth(user ? { status: 'user', user } : { status: 'anonymous', user: null });
+        if (!cancelled) setAuth(user ? loggedIn(user) : { status: 'anonymous', user: null });
       },
       // getMe answers null when nobody is logged in, so this is the network or the server
       // failing. The user may well be logged in, so they aren't sent to the login screen.
@@ -47,16 +50,23 @@ export function AuthProvider({ children }) {
   const value = {
     ...auth,
     async logIn(username, password) {
-      switchTo({ status: 'user', user: await api.login(username, password) });
+      switchTo(loggedIn(await api.login(username, password)));
     },
     async signUp(username, password) {
-      switchTo({ status: 'user', user: await api.register(username, password) });
+      switchTo(loggedIn(await api.register(username, password)));
     },
     // Throws when the backend can't be reached: the user stays logged in, and the caller
     // says so, so nobody leaves a device thinking they logged out.
     async logOut() {
       await api.logout();
       switchTo({ status: 'anonymous', user: null });
+    },
+    // The waiting screen's "Check again". Returns whether the user is still waiting; it
+    // throws, and nothing changes, if the backend can't be reached.
+    async checkApproval() {
+      const user = await api.getMe();
+      switchTo(user ? loggedIn(user) : { status: 'anonymous', user: null });
+      return Boolean(user?.pending);
     },
     retry() {
       setAuth({ status: 'loading', user: null });

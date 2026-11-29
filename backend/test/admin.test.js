@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { afterEach, describe, expect, it } from 'vitest';
-import { call, cookiesFrom, register } from './helpers.js';
+import { call, cookiesFrom, register, registerPending } from './helpers.js';
 
 const signUp = async (username) => {
   const response = await register(username);
@@ -86,5 +86,72 @@ describe('POST /api/admin/impersonate', () => {
     expect((await impersonate(admin.cookie, 'x')).status).toBe(400);
     expect((await impersonate(admin.cookie, 9999)).status).toBe(404);
     expect((await impersonate(admin.cookie, admin.id)).status).toBe(404);
+  });
+});
+
+describe('sign-ups waiting for approval', () => {
+  const signUpPending = async (username) => {
+    const response = await registerPending(username);
+    return { cookie: cookiesFrom(response), user: (await response.json()).user };
+  };
+
+  it('a new sign-up is logged in but pending, and refused everything else', async () => {
+    const dana = await signUpPending('dana');
+    expect(dana.user).toMatchObject({ username: 'dana', pending: true });
+    const me = await (await call('/api/auth/me', { cookie: dana.cookie })).json();
+    expect(me.user.pending).toBe(true);
+    for (const path of ['/api/recipes', '/api/tags', '/api/admin/pending']) {
+      const response = await call(path, { cookie: dana.cookie });
+      expect(response.status).toBe(403);
+      expect((await response.json()).error).toBe('pending_approval');
+    }
+    // Meanwhile they use the app as a guest, who reads Browse but can't save a copy.
+    expect((await call('/api/browse?seed=7', { cookie: dana.cookie })).status).toBe(200);
+    expect((await call('/api/browse/1/copy', { method: 'POST', body: {}, cookie: dana.cookie })).status).toBe(403);
+    const update = await call('/api/auth/me', { method: 'PUT', cookie: dana.cookie, body: { defaultPublic: false } });
+    expect(update.status).toBe(403);
+  });
+
+  it('logging in again is still pending until the admin approves', async () => {
+    const admin = await signUpAdmin();
+    const dana = await signUpPending('dana');
+    const login = () => call('/api/auth/login', { method: 'POST', body: { username: 'dana', password: 'password123' } });
+    expect((await (await login()).json()).user.pending).toBe(true);
+
+    const list = await (await call('/api/admin/pending', { cookie: admin.cookie })).json();
+    expect(list.users.map((u) => u.username)).toEqual(['dana']);
+    expect((await call('/api/admin/users', { cookie: admin.cookie })).ok).toBe(true);
+    expect((await (await call('/api/admin/users', { cookie: admin.cookie })).json()).users).toEqual([]);
+    expect((await impersonate(admin.cookie, dana.user.id)).status).toBe(404);
+
+    expect((await call(`/api/admin/pending/${dana.user.id}`, { method: 'POST', cookie: admin.cookie })).status).toBe(200);
+    // The session from before the approval works now, with no new login.
+    expect((await call('/api/recipes', { cookie: dana.cookie })).status).toBe(200);
+    expect((await (await login()).json()).user.pending).toBe(false);
+    expect((await (await call('/api/admin/pending', { cookie: admin.cookie })).json()).users).toEqual([]);
+    // Approving twice finds nobody waiting.
+    expect((await call(`/api/admin/pending/${dana.user.id}`, { method: 'POST', cookie: admin.cookie })).status).toBe(404);
+  });
+
+  it('removing a sign-up deletes it, logs it out and frees the name', async () => {
+    const admin = await signUpAdmin();
+    const dana = await signUpPending('dana');
+    const response = await call(`/api/admin/pending/${dana.user.id}`, { method: 'DELETE', cookie: admin.cookie });
+    expect(response.status).toBe(200);
+    expect((await call('/api/auth/me', { cookie: dana.cookie })).status).toBe(401);
+    expect((await registerPending('dana')).status).toBe(201);
+  });
+
+  it('never removes an approved user, and only the admin decides', async () => {
+    const admin = await signUpAdmin();
+    const noa = await signUp('noa');
+    const dana = await signUpPending('dana');
+    expect((await call(`/api/admin/pending/${noa.id}`, { method: 'DELETE', cookie: admin.cookie })).status).toBe(404);
+    expect((await call(`/api/admin/pending/${admin.id}`, { method: 'DELETE', cookie: admin.cookie })).status).toBe(404);
+    const byNoa = await call(`/api/admin/pending/${dana.user.id}`, { method: 'POST', cookie: noa.cookie });
+    expect(byNoa.status).toBe(403);
+    expect((await call('/api/admin/pending', { cookie: noa.cookie })).status).toBe(403);
+    expect((await call(`/api/admin/pending/${dana.user.id}`, { method: 'POST' })).status).toBe(401);
+    expect((await call('/api/admin/pending/x', { method: 'POST', cookie: admin.cookie })).status).toBe(404);
   });
 });

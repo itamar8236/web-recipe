@@ -16,6 +16,20 @@ Built in, stored in D1. Endpoints are in [API → Auth](./01_api.md#auth).
   session already proves who it is.
 - Sign-up is open until 50 users exist, and never makes an admin.
 
+## Approving sign-ups
+
+- A sign-up is saved with `users.approved = 0` and logged in like anyone else, so it never
+  types the password again. Until the admin approves it, every endpoint but
+  `GET /api/auth/me`, logout and a guest's reads ([Guests](#guests)) answers 403
+  `pending_approval` (one check in `index.js`, right after the session), and the frontend shows a waiting screen instead of the app,
+  with "Check again", guest mode and log out. Once approved, the same login just works.
+- The admin sees one card per waiting sign-up on Home, to approve or remove it. Removing
+  deletes the row, which logs it out and frees its name and its place among the 50.
+  Only a waiting user can be removed this way; an approved one is never deleted by the app.
+- A waiting user is not in the admin's "log in as" list.
+- Users from before approval existed, and the admin's bootstrap row, are approved by the
+  column's `DEFAULT 1`; only sign-up writes 0.
+
 ## Admin login as a user
 
 The one admin is set in the database (`users.is_admin`). `POST /api/admin/impersonate` sets
@@ -61,3 +75,5 @@ memory in `frontend/lib/api.js` and are gone on reload ([Web UI → Data layer](
 ## Known gaps and accepted trade-offs
 
 - There is no login rate limit, and a password may be one character.
+- Waiting sign-ups count toward the 50, so a flood of sign-ups can fill the app until the
+  admin removes them. The admin isn't told about a new sign-up; they see it on opening Home.

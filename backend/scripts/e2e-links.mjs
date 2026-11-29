@@ -11,7 +11,9 @@
 //
 // A links file has one link per line; other lines are ignored. Imports run on a test
 // account made for this script, whose recipes and cards are cleared at the start, so every
-// run begins clean.
+// run begins clean. The first run on a database creates that account, which then waits for
+// the admin's approval like any sign-up: the script stops and prints the command that
+// approves it.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -55,10 +57,23 @@ async function api(path, method = 'GET', body) {
 }
 
 async function logIn() {
-  const login = await api('/api/auth/login', 'POST', TEST_USER);
-  if (login.status === 200) return;
-  const signUp = await api('/api/auth/register', 'POST', TEST_USER);
-  if (signUp.status !== 201) throw new Error(`Could not create the test account: ${signUp.status} ${signUp.data.error}`);
+  let { status, data } = await api('/api/auth/login', 'POST', TEST_USER);
+  if (status !== 200) {
+    ({ status, data } = await api('/api/auth/register', 'POST', TEST_USER));
+    if (status !== 201) throw new Error(`Could not create the test account: ${status} ${data.error}`);
+  }
+  // A new sign-up waits for the admin, and every import would be refused, so stop before
+  // spending anything and say how to approve it (once per local database).
+  if (data.user.pending) {
+    console.error(
+      [
+        `The test account "${TEST_USER.username}" is waiting for approval. Approve it once, from backend/:`,
+        `  npx wrangler d1 execute recipes-db --local --command "UPDATE users SET approved = 1 WHERE username = '${TEST_USER.username}'"`,
+        "or with Approve on the admin's Home, then run this script again.",
+      ].join('\n'),
+    );
+    process.exit(1);
+  }
 }
 
 async function clearAccount() {
