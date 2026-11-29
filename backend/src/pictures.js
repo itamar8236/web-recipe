@@ -289,7 +289,8 @@ async function deletePicture(env, userId, recipeId) {
 // after the import started, each with its place among the photos (`?position=`, from 0).
 // While the import runs (or failed, for a Retry) they wait in import_pictures, and the save
 // stage moves the one the model chose to the recipe and deletes the rest. If the import
-// already finished, the chosen one (state.cover, or the first) goes to its recipe at once.
+// already finished, the chosen one (state.cover, or the first) goes to its recipe at once,
+// even when its card was opened (dismissed) before the slower copies arrived.
 // Both are one batch, so a save running at the same moment can't lose it.
 async function putImportPicture(request, env, userId, importId) {
   const positionText = new URL(request.url).searchParams.get('position') ?? '0';
@@ -313,7 +314,7 @@ async function putImportPicture(request, env, userId, importId) {
     env.DB.prepare(
       `INSERT INTO recipe_pictures (recipe_id, full, thumb, type, edited, updated_at)
        SELECT recipe_id, ?2, ?3, ?4, 0, ?5 FROM llm_requests
-        WHERE id = ?1 AND status = 'done' AND recipe_id IS NOT NULL
+        WHERE id = ?1 AND status IN ('done', 'dismissed') AND recipe_id IS NOT NULL
           AND COALESCE(json_extract(state, '$.cover'), 0) = ?6
        ON CONFLICT (recipe_id) DO NOTHING`,
     ).bind(importId, full, thumb, type, Date.now(), position),

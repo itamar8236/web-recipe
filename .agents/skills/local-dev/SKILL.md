@@ -31,7 +31,7 @@ local copy, so agents can't reach production even by accident.
 - **Every call to a model needs the owner's OK in the chat first**: a real import, an AI
   tool, or a script that reaches Gemini or Groq. Ask with the links and how many calls,
   and wait. Fetching a page yourself (no model) needs no OK. Don't tick "Use the best
-  model" (or send `model: 'best'`) unless the owner asks: it has 20 requests a day. A
+  model" (or send `model: 'best'`) unless the owner asks: it has only a few requests a day (`LLM_DAILY_LIMITS` in `backend/wrangler.jsonc`). A
   photo import always calls the best model first; use only pictures the owner gave in the
   chat, and never commit them. List in the PR the real imports you ran.
   `node scripts/e2e-links.mjs "<link>" ...` (from `backend/`, with the app running) runs

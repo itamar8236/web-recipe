@@ -224,6 +224,16 @@ describe('a photo import’s picture', () => {
     expect(await waiting(row.id)).toBeNull();
   });
 
+  it('still goes to the recipe when the done card was dismissed (opened) first', async () => {
+    const recipe = await newRecipe(dana);
+    const row = await photoImport(dana, { status: 'done', recipe_id: recipe.id });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')));
+    expect((await call(`/api/imports/${row.id}`, { method: 'DELETE', cookie: dana })).status).toBe(200);
+    expect((await sendPicture(`/api/imports/${row.id}/picture`, dana)).status).toBe(200);
+    expect(await pictureRow(recipe.id)).toMatchObject({ edited: 0, full: JPEG.length });
+    expect(await waiting(row.id)).toBeNull();
+  });
+
   it('moves to a Retry’s new row, and is deleted when the import is dismissed', async () => {
     const testEnv = { ...env, IMPORT_WORKFLOW: { create: async () => ({}) } };
     const row = await photoImport(dana, { status: 'failed', error: 'llm_error', quota_day: '2099-01-01', state: JSON.stringify({ photos: [{ name: 'files/x', uri: 'u', mimeType: 'image/jpeg' }] }) });
