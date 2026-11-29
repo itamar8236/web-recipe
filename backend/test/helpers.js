@@ -19,8 +19,17 @@ export const cookiesFrom = (response) =>
     .filter((c) => !c.endsWith('='))
     .join('; ');
 
-export const register = (username = 'dana', password = 'password123') =>
+// A sign-up as it is: logged in, but waiting for the admin's approval.
+export const registerPending = (username = 'dana', password = 'password123') =>
   call('/api/auth/register', { method: 'POST', body: { username, password } });
+
+// A sign-up the admin has already approved, which is what most tests need. The response is
+// still the sign-up's own (its cookies log in; its body says pending).
+export const register = async (username = 'dana', password = 'password123') => {
+  const response = await registerPending(username, password);
+  if (response.ok) await env.DB.prepare('UPDATE users SET approved = 1 WHERE username = ?').bind(username).run();
+  return response;
+};
 
 // A user row, for tests that don't need to log in.
 export const insertUser = async (username = 'dana') =>

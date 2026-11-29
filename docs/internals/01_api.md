@@ -17,6 +17,8 @@ pages linked from each section.
 - Everything acts for the session's user, or the user the admin logs in as
   ([Login](./03_auth.md#admin-login-as-a-user)). Another user's tag, recipe or import
   answers 404, exactly like one that doesn't exist.
+- A user the admin hasn't approved yet ([Login](./03_auth.md#approving-sign-ups)) gets 403
+  `pending_approval` from everything except `GET /api/auth/me` and logout.
 - A body must be JSON with `Content-Type: application/json` (400 `invalid_request`
   otherwise), except the multipart uploads below. That header, and `PUT` for picture
   uploads, keep another site's plain HTML form from sending these requests: a form can
@@ -26,17 +28,21 @@ pages linked from each section.
 
 | Endpoint | Purpose | Success | Errors |
 |---|---|---|---|
-| `POST /api/auth/register` `{username, password}` | Create a user (never admin) and log in | 201 `{user}` | 400 `username_invalid` (1-50 chars after trimming), 400 `password_invalid` (1-200 chars), 400 `invalid_request`, 409 `username_taken` (case-insensitive), 403 `user_limit` (50 users) |
+| `POST /api/auth/register` `{username, password}` | Create a user (never admin, waiting for approval) and log in | 201 `{user}` (`pending: true`) | 400 `username_invalid` (1-50 chars after trimming), 400 `password_invalid` (1-200 chars), 400 `invalid_request`, 409 `username_taken` (case-insensitive), 403 `user_limit` (50 users) |
 | `POST /api/auth/login` `{username, password}` | Log in on this device | 200 `{user}` | 400 `invalid_request`, 401 `invalid_credentials` (same for wrong password and unknown user) |
 | `POST /api/auth/logout` | Delete this device's session | 200 `{ok}` | none (works without a session) |
 | `GET /api/auth/me` | Who is logged in | 200 `{user}` | 401 `not_logged_in` |
 | `PUT /api/auth/me` `{username?, password?, defaultPublic?, copyTags?}` | Change your own username, password and/or defaults (at least one; the old password is not asked for). Every existing login stays | 200 `{user}` | 400 `invalid_request` (also a default that isn't `true`/`false`), `username_invalid`, `password_invalid` (same limits as sign-up), 409 `username_taken`, 401 `not_logged_in` |
-| `GET /api/admin/users` | Admin only: everyone else, to log in as | 200 `{users: [{id, username}]}`, A to Z | 403 `not_admin`, 401 `not_logged_in` |
-| `POST /api/admin/impersonate` `{userId}` | Admin only: log this device in as that user, no password | 200 `{user}` (that user) | 400 `invalid_request`, 404 `not_found` (no such user, or the admin), 403 `not_admin`, 401 `not_logged_in` |
+| `GET /api/admin/users` | Admin only: every other approved user, to log in as | 200 `{users: [{id, username}]}`, A to Z | 403 `not_admin`, 401 `not_logged_in` |
+| `POST /api/admin/impersonate` `{userId}` | Admin only: log this device in as that user, no password | 200 `{user}` (that user) | 400 `invalid_request`, 404 `not_found` (no such approved user, or the admin), 403 `not_admin`, 401 `not_logged_in` |
+| `GET /api/admin/pending` | Admin only: sign-ups waiting for approval | 200 `{users: [{id, username, createdAt}]}`, oldest first | 403 `not_admin`, 401 `not_logged_in` |
+| `POST /api/admin/pending/:id` | Admin only: approve that sign-up | 200 `{ok}` | 404 `not_found` (no such user waiting), 403 `not_admin`, 401 `not_logged_in` |
+| `DELETE /api/admin/pending/:id` | Admin only: remove that sign-up (deletes the user and logs them out) | 200 `{ok}` | 404 `not_found` (no such user waiting; an approved user is never deleted here), 403 `not_admin`, 401 `not_logged_in` |
 
-`user` is `{ id, username, is_admin, defaultPublic, copyTags }`. The last two are the
-user's defaults, both `true` for a new user: a recipe they add (manually, by import or by
-copying) starts public, and copying a recipe in Browse copies its tags too.
+`user` is `{ id, username, is_admin, defaultPublic, copyTags, pending }`. `defaultPublic` and
+`copyTags` are the user's defaults, both `true` for a new user: a recipe they add (manually,
+by import or by copying) starts public, and copying a recipe in Browse copies its tags too.
+`pending` is `true` until the admin approves the sign-up.
 
 ## Tags and recipes
 

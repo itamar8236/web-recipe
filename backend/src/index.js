@@ -19,7 +19,8 @@ const MAX_PASSWORD = 200;
 const usernameValid = (username) => username.length >= 1 && username.length <= 50;
 const passwordValid = (password) => password.length >= MIN_PASSWORD && password.length <= MAX_PASSWORD;
 
-// defaultPublic and copyTags are the user's own defaults (see schema.sql).
+// defaultPublic and copyTags are the user's own defaults (see schema.sql). pending says the
+// admin hasn't approved this sign-up yet.
 function publicUser(user) {
   return {
     id: user.id,
@@ -27,10 +28,11 @@ function publicUser(user) {
     is_admin: user.is_admin === 1,
     defaultPublic: user.default_public === 1,
     copyTags: user.copy_tags === 1,
+    pending: user.approved === 0,
   };
 }
 
-const USER_COLUMNS = 'id, username, is_admin, default_public, copy_tags';
+const USER_COLUMNS = 'id, username, is_admin, default_public, copy_tags, approved';
 
 // Reads { username, password } from the body. Returns null if it isn't a JSON object of
 // strings (readJson also refuses a body another site's plain HTML form could send, so no
@@ -75,8 +77,8 @@ async function register(request, env) {
   let row;
   try {
     row = await env.DB.prepare(
-      `INSERT INTO users (username, password_hash, created_at)
-       SELECT ?, ?, ? WHERE (SELECT COUNT(*) FROM users) < ?
+      `INSERT INTO users (username, password_hash, approved, created_at)
+       SELECT ?, ?, 0, ? WHERE (SELECT COUNT(*) FROM users) < ?
        RETURNING ${USER_COLUMNS}`,
     )
       .bind(username, await hashPassword(password), Date.now(), MAX_USERS)
@@ -133,14 +135,37 @@ async function updateMe(request, env, user) {
   return json({ user: publicUser(row) });
 }
 
-// Admin only: the usernames the admin can log in as (everyone but the admin), A to Z.
-// usernames are unique (NOCASE), so no two look the same.
+// Admin only: the usernames the admin can log in as (every approved user but the admin),
+// A to Z. usernames are unique (NOCASE), so no two look the same.
 async function listUsers(env, user) {
   if (user.is_admin !== 1) return fail(403, 'not_admin');
   const { results } = await env.DB.prepare(
-    'SELECT id, username FROM users WHERE is_admin = 0 ORDER BY username COLLATE NOCASE',
+    'SELECT id, username FROM users WHERE is_admin = 0 AND approved = 1 ORDER BY username COLLATE NOCASE',
   ).all();
   return json({ users: results });
+}
+
+// Admin only: sign-ups waiting for approval, oldest first.
+async function listPending(env, user) {
+  if (user.is_admin !== 1) return fail(403, 'not_admin');
+  const { results } = await env.DB.prepare(
+    'SELECT id, username, created_at AS createdAt FROM users WHERE approved = 0 ORDER BY created_at, id',
+  ).all();
+  return json({ users: results });
+}
+
+// Admin only: approve a waiting sign-up (POST) or remove it (DELETE), which frees its name
+// and its place among the 50. Only a waiting user can be removed: an approved one has
+// recipes, and this is not a way to delete them.
+async function decidePending(env, user, method, userId) {
+  if (user.is_admin !== 1) return fail(403, 'not_admin');
+  const statement =
+    method === 'POST'
+      ? 'UPDATE users SET approved = 1 WHERE id = ? AND approved = 0 RETURNING id'
+      : 'DELETE FROM users WHERE id = ? AND approved = 0 RETURNING id';
+  const row = await env.DB.prepare(statement).bind(userId).first();
+  if (!row) return fail(404, 'not_found');
+  return json({ ok: true });
 }
 
 // Admin only: from now on this device is logged in as that user, with no password, for
@@ -151,7 +176,9 @@ async function impersonate(request, env, user) {
   if (user.is_admin !== 1) return fail(403, 'not_admin');
   const body = await readJson(request);
   if (!Number.isInteger(body?.userId)) return fail(400, 'invalid_request');
-  const target = await env.DB.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE id = ? AND is_admin = 0`)
+  const target = await env.DB.prepare(
+    `SELECT ${USER_COLUMNS} FROM users WHERE id = ? AND is_admin = 0 AND approved = 1`,
+  )
     .bind(body.userId)
     .first();
   if (!target) return fail(404, 'not_found');
@@ -175,9 +202,16 @@ async function handleApi(request, env, path) {
   if (!user) return fail(401, 'not_logged_in');
 
   if (method === 'GET' && path === '/api/auth/me') return json({ user: publicUser(user) });
+  // A sign-up the admin hasn't approved can only see that it is waiting (and log out).
+  if (user.approved !== 1) return fail(403, 'pending_approval');
   if (method === 'PUT' && path === '/api/auth/me') return updateMe(request, env, user);
   if (method === 'GET' && path === '/api/admin/users') return listUsers(env, user);
   if (method === 'POST' && path === '/api/admin/impersonate') return impersonate(request, env, user);
+  if (method === 'GET' && path === '/api/admin/pending') return listPending(env, user);
+  const pendingMatch = path.match(/^\/api\/admin\/pending\/(\d+)$/);
+  if (pendingMatch && (method === 'POST' || method === 'DELETE')) {
+    return decidePending(env, user, method, Number(pendingMatch[1]));
+  }
 
   return (
     handlePictures(request, env, path, user.id) ??

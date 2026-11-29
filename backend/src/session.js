@@ -37,7 +37,7 @@ export async function getSessionUser(request, env) {
   const token = readCookies(request).session;
   if (!token) return null;
   return env.DB.prepare(
-    `SELECT users.id, users.username, users.is_admin, users.default_public, users.copy_tags,
+    `SELECT users.id, users.username, users.is_admin, users.default_public, users.copy_tags, users.approved,
             sessions.user_id AS real_user_id
        FROM sessions JOIN users ON users.id = COALESCE(sessions.acting_as_user_id, sessions.user_id)
       WHERE sessions.token_hash = ?`,
