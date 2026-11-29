@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from './Auth';
 import { useLanguage } from './Language';
 import ConfirmDialog from './ConfirmDialog';
+import DeleteAccountSection from './DeleteAccountSection';
 import ImpersonateSection from './ImpersonateSection';
 import { errorMessage } from '@/lib/i18n';
 import styles from './AccountDialog.module.css';
@@ -11,7 +12,8 @@ import styles from './AccountDialog.module.css';
 // "My account": change the username, the password and the user's two defaults (new recipes
 // public or private; copy the tags with someone else's recipe), confirmed with an "are you
 // sure?" box. The old password isn't asked for (the owner's choice: the session already proves
-// who this is). The admin also gets "Log in as another user" here.
+// who this is). The admin also gets "Log in as another user" here; everyone else gets
+// "Delete my account".
 export default function AccountDialog({ onClose }) {
   const { t } = useLanguage();
   const { user, updateAccount } = useAuth();
@@ -134,6 +136,7 @@ export default function AccountDialog({ onClose }) {
       </form>
 
       {user.is_admin && <ImpersonateSection busy={busy} setBusy={setBusy} />}
+      {!user.is_admin && <DeleteAccountSection busy={busy} setBusy={setBusy} />}
 
       {confirming && (
         <ConfirmDialog

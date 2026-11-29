@@ -68,7 +68,7 @@
   gap: 10px;
 }
 
-.impersonate {
+.section {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -77,7 +77,7 @@
   border-top: 1px solid var(--line);
 }
 
-.impersonate h3,
-.impersonate p {
+.section h3,
+.section p {
   margin: 0;
 }
