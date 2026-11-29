@@ -11,7 +11,8 @@ import styles from './ImportDialog.module.css';
 // What "+ Add recipe" opens. Its main action is the link: the backend
 // works out the site and which model reads it. Under it, "Choose photos" opens the phone's
 // own chooser (gallery, camera or files; no `capture`, so the gallery is offered) for 1 to 7
-// pictures of one written recipe, which are uploaded at once. Only "Write it manually" opens
+// pictures of one written recipe, which are uploaded at once. "Take a photo" (phones only)
+// opens the camera straight away (`capture`) for one picture, sent the same way. Only "Write it manually" opens
 // the manual form; closing the dialog in any other way leaves the user on Home. A small copy
 // of each photo is sent too, and the backend keeps the one the model chose as the recipe's
 // picture (importPhotos in lib/photo.js). `backAt` is
@@ -25,9 +26,10 @@ export default function ImportDialog({ canImport, backAt, manualHref, onClose, o
   const inputRef = useRef(null);
   const manualRef = useRef(null);
   const fileRef = useRef(null);
+  const cameraRef = useRef(null);
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
-  // null, 'link' or 'photo': what is being sent, so only that button says so.
+  // null, 'link', 'photo' or 'camera': what is being sent, so only that button says so.
   const [busy, setBusy] = useState(null);
 
   useEffect(() => {
@@ -61,12 +63,13 @@ export default function ImportDialog({ canImport, backAt, manualHref, onClose, o
   const start = () => send('link', () => api.startImport(url));
 
   function photosChosen(event) {
+    const what = event.target === cameraRef.current ? 'camera' : 'photo';
     // In the order the browser lists them (usually the order they were picked); the model
     // puts the recipe together whatever the order.
     const files = [...event.target.files];
     // Cleared, so choosing the same pictures again (for a second read) still fires.
     event.target.value = '';
-    if (files.length) send('photo', async () => (await importPhotos(files)).card);
+    if (files.length) send(what, async () => (await importPhotos(files)).card);
   }
 
   function submit(event) {
@@ -139,6 +142,16 @@ export default function ImportDialog({ canImport, backAt, manualHref, onClose, o
             {busy === 'photo' ? t.uploadingPhoto : t.choosePhoto}
           </button>
           <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={photosChosen} />
+
+          <button
+            type="button"
+            className={`button secondary ${styles.photo} ${styles.camera}`}
+            disabled={!canImport || busy !== null}
+            onClick={() => cameraRef.current.click()}
+          >
+            {busy === 'camera' ? t.uploadingPhoto : t.takePhoto}
+          </button>
+          <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={photosChosen} />
         </form>
       </div>
     </dialog>

@@ -74,3 +74,11 @@
 .photo {
   width: 100%;
 }
+
+/* A computer ignores `capture` and would show a second file chooser, so only touch screens
+   get the camera button. */
+@media (hover: hover) and (pointer: fine) {
+  .camera {
+    display: none;
+  }
+}
