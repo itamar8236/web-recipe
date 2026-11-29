@@ -11,7 +11,9 @@ pages linked from each section.
   `frontend/lib/i18n.js` turns a code into text.
 - Every endpoint needs a session (401 `not_logged_in`) except register, login and logout.
   Unknown paths are 404 when logged in; a known path with the wrong method is 405
-  `method_not_allowed`.
+  `method_not_allowed`, except under `/api/auth/` and `/api/admin/`, which match method and
+  path together, so a wrong method there is 401 `not_logged_in` when logged out and 404
+  otherwise.
 - Everything acts for the session's user, or the user the admin logs in as
   ([Login](./03_auth.md#admin-login-as-a-user)). Another user's tag, recipe or import
   answers 404, exactly like one that doesn't exist.

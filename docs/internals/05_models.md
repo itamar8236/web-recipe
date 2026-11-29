@@ -48,9 +48,8 @@ one atomic statement, up to the model's limit.
 - A failed call still counts, because Google may have counted it, **except** a 429 or a
   model that can't run: a rejected request is never served, so it is given back to the
   shared count (never to the user's best-model tries).
-- A busy model's request (503, 524) **stays counted**. Google says a 503 is "unrelated to
-  your quota", but it counts it: on 2026-11-23 `gemini-3.8-flash` was sent 26 requests that
-  weren't refused with a 429, all 503s, and AI Studio counted 26 against its 20 a day.
+- A busy model's request (503, 524) **stays counted**: although Google says a 503 is
+  "unrelated to your quota", AI Studio counts every 503 against the model's daily quota.
 - A 429 naming a per-day quota, in its details or only in its message ("20 requests per
   day"), sets the model's count to the limit, which keeps it unused until the reset; Google
   may have counted requests the app didn't make. Any other 429 (per minute) is treated like
@@ -129,7 +128,7 @@ logs the same way. Where to read the logs: [Deploy → Logs](../operations/01_de
 - The free-tier quota is small and shared by all users.
 - A busy model is tried again by every new import and after every busy wait, and each 503
   uses one of its daily requests. On a day of high demand the stronger models can use up
-  their 20 on 503s alone, so imports end on the small model. The owner chose this over
+  their few daily requests (`LLM_DAILY_LIMITS` in `backend/wrangler.jsonc`) on 503s alone, so imports end on the small model. The owner chose this over
   resting a busy model for a while.
 - Photo imports share the best model's daily requests with re-scans, so on a busy day most
   photo imports use the usual models.
