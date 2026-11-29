@@ -29,6 +29,10 @@ function BrowseFeed() {
   const [sort, setSort] = useState('random');
   const latest = useRef(0); // the newest request; an older one's answer is dropped
   const sentinel = useRef(null);
+  // Whether the end of the list was in view when last checked. While it is, the next page
+  // loads on its own, so the button keeps saying "Loading" between pages instead of
+  // flashing "Show more" (most visible while a search loads page after page).
+  const [nearEnd, setNearEnd] = useState(false);
 
   const loadPage = useCallback(async (pageSeed, after, pageSort) => {
     const request = ++latest.current;
@@ -80,7 +84,9 @@ function BrowseFeed() {
     if (!element || !next || loading || error) return undefined;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) loadMore();
+        const inView = entries.some((entry) => entry.isIntersecting);
+        setNearEnd(inView);
+        if (inView) loadMore();
       },
       { rootMargin: '600px' },
     );
@@ -138,8 +144,8 @@ function BrowseFeed() {
 
       {!firstLoad && !error && next && (
         <div ref={sentinel} className={styles.more}>
-          <button type="button" className="button secondary" disabled={loading} onClick={loadMore}>
-            {loading ? t.loading : t.loadMore}
+          <button type="button" className="button secondary" disabled={loading || nearEnd} onClick={loadMore}>
+            {loading || nearEnd ? t.loading : t.loadMore}
           </button>
         </div>
       )}
