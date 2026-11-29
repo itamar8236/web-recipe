@@ -135,6 +135,19 @@ async function updateMe(request, env, user) {
   return json({ user: publicUser(row) });
 }
 
+// Deletes the logged-in user for good: every table's user_id cascades (schema.sql), so their
+// recipes, tags, pictures, "Recently deleted", imports and logins on every device go with
+// the row. Copies others saved from Browse are their own recipes and stay. The admin can't
+// be deleted (the schema's trigger refuses it too). While the admin acts as a user, this
+// deletes that user, and the device is the admin again (acting_as_user_id goes NULL), so
+// its cookie stays; otherwise the device's session row is gone, so its cookie is cleared.
+async function deleteMe(request, env, user) {
+  if (user.is_admin === 1) return fail(403, 'admin_cannot_delete');
+  await env.DB.prepare('DELETE FROM users WHERE id = ? AND is_admin = 0').bind(user.id).run();
+  const actingAs = user.real_user_id !== user.id;
+  return json({ ok: true }, 200, actingAs ? [] : await endSession(request, env));
+}
+
 // Admin only: the usernames the admin can log in as (every approved user but the admin),
 // A to Z. usernames are unique (NOCASE), so no two look the same.
 async function listUsers(env, user) {
@@ -212,6 +225,7 @@ async function handleApi(request, env, path) {
   // A sign-up the admin hasn't approved can only see that it is waiting (and log out).
   if (user.approved !== 1) return fail(403, 'pending_approval');
   if (method === 'PUT' && path === '/api/auth/me') return updateMe(request, env, user);
+  if (method === 'DELETE' && path === '/api/auth/me') return deleteMe(request, env, user);
   if (method === 'GET' && path === '/api/admin/users') return listUsers(env, user);
   if (method === 'POST' && path === '/api/admin/impersonate') return impersonate(request, env, user);
   if (method === 'GET' && path === '/api/admin/pending') return listPending(env, user);

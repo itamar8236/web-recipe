@@ -20,7 +20,9 @@ All of this is built, except what says *may come later*; the linked sections hav
 - **Users**: up to 50, each with their own data; nobody can change another user's. Anyone
   can sign up (username + password) until 50 exist, but can use the app only once the admin
   approves them (meanwhile, as a guest); a login is remembered on the device until the
-  user logs out (`docs/internals/03_auth.md`).
+  user logs out (`docs/internals/03_auth.md`). A user can delete their own account in
+  "My account", with all their recipes, tags and pictures, for good (`docs/internals/03_auth.md` →
+  Deleting an account).
 - **Guest mode**: fully usable, but nothing reaches the database. A guest browses public
   recipes like any user; imports, the AI tools, pictures and saving a copy need an account:
   the guest sees them turned off, and the backend refuses them (`docs/internals/03_auth.md` → Guests).

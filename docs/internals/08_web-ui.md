@@ -71,7 +71,8 @@ What each screen shows is in its component; these are the decisions behind them.
   is turned off, with a line saying it needs a login.
 - **My account** is a popup from the name in the header. No old password and no typing the
   new one twice (the owner's choice); it asks before saving. The admin also sees "Log in as
-  another user" ([Login → Admin](./03_auth.md#admin-login-as-a-user)).
+  another user" ([Login → Admin](./03_auth.md#admin-login-as-a-user)); everyone else sees
+  "Delete my account" ([Login → Deleting](./03_auth.md#deleting-an-account)).
 - **Recently deleted** is a popup from a quiet button at the end of Home, shown only while
   there is something to restore. A guest has no bin: their delete is final, and the
   confirmation says so.

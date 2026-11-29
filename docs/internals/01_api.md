@@ -36,6 +36,7 @@ pages linked from each section.
 | `POST /api/auth/logout` | Delete this device's session | 200 `{ok}` | none (works without a session) |
 | `GET /api/auth/me` | Who is logged in | 200 `{user}` | 401 `not_logged_in` |
 | `PUT /api/auth/me` `{username?, password?, defaultPublic?, copyTags?}` | Change your own username, password and/or defaults (at least one; the old password is not asked for). Every existing login stays | 200 `{user}` | 400 `invalid_request` (also a default that isn't `true`/`false`), `username_invalid`, `password_invalid` (same limits as sign-up), 409 `username_taken`, 401 `not_logged_in` |
+| `DELETE /api/auth/me` | Delete your own account and everything in it, for good, and log this device out (the admin logged in as you stays logged in, as the admin) ([Login](./03_auth.md#deleting-an-account)) | 200 `{ok}` | 403 `admin_cannot_delete`, 401 `not_logged_in` |
 | `GET /api/admin/users` | Admin only: every other approved user, to log in as | 200 `{users: [{id, username}]}`, A to Z | 403 `not_admin`, 401 `not_logged_in` |
 | `POST /api/admin/impersonate` `{userId}` | Admin only: log this device in as that user, no password | 200 `{user}` (that user) | 400 `invalid_request`, 404 `not_found` (no such approved user, or the admin), 403 `not_admin`, 401 `not_logged_in` |
 | `GET /api/admin/pending` | Admin only: sign-ups waiting for approval | 200 `{users: [{id, username, createdAt}]}`, oldest first | 403 `not_admin`, 401 `not_logged_in` |

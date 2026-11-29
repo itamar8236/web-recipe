@@ -47,7 +47,7 @@ export default function ImpersonateSection({ busy, setBusy }) {
   if (!error && !users?.length) return null;
 
   return (
-    <section className={styles.impersonate} aria-labelledby="impersonate-title">
+    <section className={styles.section} aria-labelledby="impersonate-title">
       <h3 id="impersonate-title" className="label">
         {t.impersonateTitle}
       </h3>

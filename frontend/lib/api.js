@@ -79,6 +79,12 @@ export async function updateAccount(changes) {
   return (await dataRequest('/api/auth/me', 'PUT', changes)).user;
 }
 
+// Deletes the logged-in user for good, with all their recipes, tags and pictures, and logs
+// this device out (or, for the admin logged in as that user, back to the admin).
+export async function deleteAccount() {
+  await dataRequest('/api/auth/me', 'DELETE');
+}
+
 // Admin only: everyone the admin can log in as, `[{ id, username }]`, A to Z.
 export async function getUsers() {
   return (await dataRequest('/api/admin/users')).users;

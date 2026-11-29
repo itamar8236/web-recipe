@@ -25,10 +25,26 @@ Built in, stored in D1. Endpoints are in [API → Auth](./01_api.md#auth).
   with "Check again", guest mode and log out. Once approved, the same login just works.
 - The admin sees one card per waiting sign-up on Home, to approve or remove it. Removing
   deletes the row, which logs it out and frees its name and its place among the 50.
-  Only a waiting user can be removed this way; an approved one is never deleted by the app.
+  Only a waiting user can be removed this way; an approved one is deleted only by themself
+  ([Deleting an account](#deleting-an-account)).
 - A waiting user is not in the admin's "log in as" list.
 - Users from before approval existed, and the admin's bootstrap row, are approved by the
   column's `DEFAULT 1`; only sign-up writes 0.
+
+## Deleting an account
+
+- `DELETE /api/auth/me` deletes the user's row, and every table's `user_id` cascades
+  (`schema.sql`): recipes, tags, pictures, "Recently deleted", imports and the logins on
+  every device go with it, at once and for good, with no bin. Copies other users saved
+  from Browse are their own recipes and stay. The name and the place among the 50 are free
+  again.
+- No password is asked, like changing it (the session proves who this is); the frontend
+  asks "are you sure?" first, then reloads, so no screen keeps the deleted data.
+- The admin can't delete themself (the schema's trigger refuses it too), so they don't see
+  the button. While the admin is logged in as a user, it deletes that user, and the device
+  is the admin again (`acting_as_user_id` goes NULL).
+- An import still running for the user stops writing: its `llm_requests` row is gone, so
+  every guarded write finds nothing.
 
 ## Admin login as a user
 
