@@ -31,8 +31,10 @@ What each screen shows is in its component; these are the decisions behind them.
   and tag names, every typed word. The sort choice isn't remembered. Calories, protein and
   the author show only on a recipe's own page, never on cards.
 - **Add recipe** is a popup, not a route: one link field (it never asks which site), "Write
-  it manually", and "Choose photos" (an `accept="image/*"` input with no `capture`, so a
-  phone offers gallery, camera and files). A guest gets the same popup with the link and the
+  it manually", "Choose photos" (an `accept="image/*"` input with no `capture`, so a
+  phone offers gallery, camera and files), and "Take a photo", which opens the camera at
+  once (`capture`) for one picture. That button shows only on touch screens, since a
+  computer ignores `capture` and it would be a second file chooser. A guest gets the same popup with the link and the
   photos turned off and a line saying why; only "Write it manually" works. There is
   no model choice. While photos upload every button is disabled, so a double tap can't send
   them twice; the input is cleared after each pick so the same photos can be read again.
