@@ -94,7 +94,7 @@ usage. It is **one request** in Google's count, and reading it costs almost no C
 sends a few dozen small events, and waiting isn't CPU time.
 
 **Why not background mode** (used until 2026-11): Google counted one background request as
-about 6 to 7 against the best model's 5 a minute and 20 a day, so on the free tier every one
+about 6 to 7 against the best model's per-minute and daily limits, so on the free tier every one
 failed with `RESOURCE_EXHAUSTED`, even on an unused project (dev key, 2026-11-28), and
 `gemini-4-hydrogen` answered nothing from 2026-11-23 on.
 
@@ -128,8 +128,9 @@ logs the same way. Where to read the logs: [Deploy → Logs](../operations/01_de
 - The free-tier quota is small and shared by all users.
 - A busy model is tried again by every new import and after every busy wait, and each 503
   uses one of its daily requests. On a day of high demand the stronger models can use up
-  their few daily requests (`LLM_DAILY_LIMITS` in `backend/wrangler.jsonc`) on 503s alone, so imports end on the small model. The owner chose this over
-  resting a busy model for a while.
+  their few daily requests (`LLM_DAILY_LIMITS` in `backend/wrangler.jsonc`) on 503s alone,
+  so imports end on the small model. The owner chose this over resting a busy model for a
+  while.
 - Photo imports share the best model's daily requests with re-scans, so on a busy day most
   photo imports use the usual models.
 - Only the best model streams, so a usual model that takes over 125 s on a video still ends
