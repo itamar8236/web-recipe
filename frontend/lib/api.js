@@ -52,8 +52,9 @@ async function dataRequest(path, method, body, extraHeaders) {
   }
 }
 
-// The logged-in user ({ id, username, is_admin, defaultPublic, copyTags }), or null when
-// nobody is logged in.
+// The logged-in user ({ id, username, is_admin, defaultPublic, copyTags, pending }), or null
+// when nobody is logged in. `pending` means the admin hasn't approved the sign-up yet, and
+// nothing else works until then.
 export async function getMe() {
   try {
     return (await request('/api/auth/me')).user;
@@ -86,6 +87,21 @@ export async function getUsers() {
 // Admin only: this device is logged in as that user, with no password, until it logs out.
 export async function impersonate(userId) {
   return (await dataRequest('/api/admin/impersonate', 'POST', { userId })).user;
+}
+
+// Admin only: sign-ups waiting for approval, `[{ id, username, createdAt }]`, oldest first.
+export async function getPendingUsers() {
+  return (await dataRequest('/api/admin/pending')).users;
+}
+
+// Admin only: lets a waiting sign-up log in.
+export async function approveUser(userId) {
+  await dataRequest(`/api/admin/pending/${userId}`, 'POST');
+}
+
+// Admin only: deletes a waiting sign-up, so the name is free again.
+export async function removePendingUser(userId) {
+  await dataRequest(`/api/admin/pending/${userId}`, 'DELETE');
 }
 
 export async function logout() {

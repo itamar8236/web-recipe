@@ -5,6 +5,7 @@ import Link from 'next/link';
 import ModeTabs from '@/components/ModeTabs';
 import TagBar from '@/components/TagBar';
 import ImportCards, { useImports } from '@/components/ImportCards';
+import PendingUsers from '@/components/PendingUsers';
 import DeletedDialog from '@/components/DeletedDialog';
 import ImportDialog from '@/components/ImportDialog';
 import RecipeCard from '@/components/RecipeCard';
@@ -33,7 +34,8 @@ export default function HomePage() {
   const [deleted, setDeleted] = useState([]); // "Recently deleted", for the link and its dialog
   const [deletedOpen, setDeletedOpen] = useState(false);
   // Importing needs an account, so a guest goes straight to the manual form.
-  const canImport = useAuth().status === 'user';
+  const { status, user } = useAuth();
+  const canImport = status === 'user';
 
   const reloadRecipes = useCallback(() => {
     api.getRecipes().then(setRecipes).catch(() => {});
@@ -144,6 +146,8 @@ export default function HomePage() {
             </Link>
           )}
         </div>
+
+        {user?.is_admin && <PendingUsers />}
 
         {canImport && (
           <ImportCards imports={imports} backAt={backAt} refresh={refresh} addImport={addImport} dismissImport={dismissImport} />

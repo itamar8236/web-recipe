@@ -18,11 +18,13 @@ don't fix or the owner accepts a trade-off, and remove it when it's resolved.
 All of this is built, except what says *may come later*; the linked sections have details.
 
 - **Users**: up to 50, each with their own data; nobody can change another user's. Anyone
-  can sign up (username + password) until 50 exist, and a login is remembered on the
-  device until the user logs out (`docs/internals/03_auth.md`).
+  can sign up (username + password) until 50 exist, but can use the app only once the admin
+  approves them (meanwhile, as a guest); a login is remembered on the device until the
+  user logs out (`docs/internals/03_auth.md`).
 - **Guest mode**: fully usable, but nothing reaches the database. Imports, the AI tools
   and Browse need an account, and the backend refuses them (`docs/internals/03_auth.md` → Guests).
-- **Admin**: one, set in the database, never by sign-up. In "My account" they can log in
+- **Admin**: one, set in the database, never by sign-up. Approves or removes new sign-ups
+  from cards on Home (`docs/internals/03_auth.md` → Approving sign-ups). In "My account" they can log in
   as any other user with no password, until that device logs out (`docs/internals/03_auth.md` → Admin login as a user).
 - **Recipes** are stored in **both English and Hebrew**, are public or private, and are
   added manually or imported (`docs/internals/02_data.md`).
