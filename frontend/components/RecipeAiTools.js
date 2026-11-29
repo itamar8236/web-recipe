@@ -12,7 +12,7 @@ import styles from './RecipeAiTools.module.css';
 
 const hasText = (content) => Boolean(content.name || content.ingredients.length || content.steps.length);
 
-// The "AI tools" box at the bottom of a saved recipe's page, for a logged-in user. Every
+// The "AI tools" box at the bottom of a saved recipe's page. Every
 // tool is shown at once, as a tile with an icon, a title and a one-line hint, so there is
 // nothing to open or discover:
 // - translate the language shown into the other one, or, when the app's language has no
@@ -24,10 +24,12 @@ const hasText = (content) => Boolean(content.name || content.ingredients.length 
 //   user still has the best model today.
 // Translating and calculating save the recipe at once and hand the saved recipe to
 // `onSaved`; a translation or an estimate that would replace something asks first. The
-// backend picks the models.
+// backend picks the models. A guest sees every tile too, turned off with a line saying the
+// tools need an account, so they know the app has them.
 export default function RecipeAiTools({ recipe, lang, onSaved }) {
   const { t } = useLanguage();
-  const { user } = useAuth();
+  const { status, user } = useAuth();
+  const off = status !== 'user';
   const router = useRouter();
   const [useBest, setUseBest] = useState(false);
   const [busy, setBusy] = useState(null); // null | 'translate' | 'nutrition' | 'rescan'
@@ -107,13 +109,14 @@ export default function RecipeAiTools({ recipe, lang, onSaved }) {
       <h2 id="ai-tools-title" className={styles.title}>
         <span aria-hidden="true">✨</span> {t.aiTools}
       </h2>
+      {off && <p className="hint">{t.errAiNeedsLogin}</p>}
 
       <ul className={styles.list}>
         <Tool
           icon="🔄"
           title={t.substitute}
           hint={t.substituteHint}
-          disabled={busy !== null || !hasIngredients}
+          disabled={off || busy !== null || !hasIngredients}
           onClick={() => setSubstituting(true)}
         />
         <Tool
@@ -121,7 +124,7 @@ export default function RecipeAiTools({ recipe, lang, onSaved }) {
           title={t.translateTo[into]}
           hint={busy === 'translate' ? t.translating : t.translateHint}
           busy={busy === 'translate'}
-          disabled={busy !== null || !hasText(content)}
+          disabled={off || busy !== null || !hasText(content)}
           onClick={() => (hasText(recipe[into]) ? setConfirming('translate') : translate())}
         />
         <Tool
@@ -129,7 +132,7 @@ export default function RecipeAiTools({ recipe, lang, onSaved }) {
           title={t.estimateNutrition}
           hint={busy === 'nutrition' ? t.estimatingNutrition : t.estimateNutritionHint}
           busy={busy === 'nutrition'}
-          disabled={busy !== null || !hasIngredients}
+          disabled={off || busy !== null || !hasIngredients}
           onClick={() => (hasNutrition ? setConfirming('nutrition') : estimateNutrition())}
         />
         {recipe.link && (
@@ -138,7 +141,7 @@ export default function RecipeAiTools({ recipe, lang, onSaved }) {
             title={t.rescan}
             hint={busy === 'rescan' ? t.importStarting : t.rescanHint}
             busy={busy === 'rescan'}
-            disabled={busy !== null}
+            disabled={off || busy !== null}
             onClick={askRescan}
           />
         )}

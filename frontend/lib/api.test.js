@@ -292,7 +292,7 @@ describe('errorMessage', () => {
     expect(errorMessage(strings.he, { code })).not.toBe(strings.he.errGeneric);
   });
 
-  it.each(['model_approval_needed', 'not_retryable', 'not_rerunnable', 'model_busy', 'nothing_to_translate', 'import_needs_login', 'photo_invalid', 'photo_too_big', 'photo_unreadable', 'photo_expired', 'photo_copyrighted', 'photo_upload_failed', 'photo_too_many', 'photos_unrelated'])(
+  it.each(['model_approval_needed', 'not_retryable', 'not_rerunnable', 'model_busy', 'nothing_to_translate', 'import_needs_login', 'photo_invalid', 'photo_too_big', 'photo_unreadable', 'photo_expired', 'photo_copyrighted', 'photo_upload_failed', 'photo_too_many', 'photos_unrelated', 'picture_needs_login', 'copy_needs_login'])(
     '%s has its own message in both languages',
     (code) => {
       expect(errorMessage(strings.en, { code })).not.toBe(strings.en.errGeneric);
@@ -497,11 +497,12 @@ describe('browse and public recipes', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it('a guest cannot browse or copy, and nothing is sent', async () => {
-    mockFetch(200, {});
-    await expect(api.getBrowse(5)).rejects.toMatchObject({ code: 'browse_needs_login' });
-    await expect(api.copyRecipe(1)).rejects.toMatchObject({ code: 'browse_needs_login' });
-    expect(fetch).not.toHaveBeenCalled();
+  it('a guest browses through the backend, but cannot copy, which sends nothing', async () => {
+    mockFetch(200, { recipes: [], next: null });
+    expect(await api.getBrowse(5)).toEqual({ recipes: [], next: null });
+    expect(lastCall()).toMatchObject({ path: '/api/browse?seed=5', method: 'GET' });
+    await expect(api.copyRecipe(1)).rejects.toMatchObject({ code: 'copy_needs_login' });
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('a guest recipe keeps the public flag it is given', async () => {
@@ -551,19 +552,13 @@ describe('a recipe’s picture', () => {
   const picture = () => ({ full: new Blob(['full'], { type: 'image/jpeg' }), thumb: new Blob(['thumb'], { type: 'image/jpeg' }) });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('guest: keeps it in memory as object URLs, and removes it', async () => {
-    let urls = 0;
-    vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL: () => `blob:${++urls}`, revokeObjectURL: vi.fn() }));
+  it('guest: is refused, since a picture needs the database, and nothing is sent', async () => {
+    vi.stubGlobal('fetch', vi.fn());
     const recipe = await newRecipe('Toast');
     expect(recipe.picture).toBeNull();
-    expect(await api.setRecipePicture(recipe.id, picture())).toEqual({ url: 'blob:1', thumb: 'blob:2' });
-    expect((await api.getRecipe(recipe.id)).picture).toEqual({ url: 'blob:1', thumb: 'blob:2' });
-
-    await api.setRecipePicture(recipe.id, picture());
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:1');
-    await api.removeRecipePicture(recipe.id);
-    expect((await api.getRecipe(recipe.id)).picture).toBeNull();
-    await expect(api.setRecipePicture(999, picture())).rejects.toMatchObject({ code: 'not_found' });
+    await expect(api.setRecipePicture(recipe.id, picture())).rejects.toMatchObject({ code: 'picture_needs_login' });
+    await expect(api.removeRecipePicture(recipe.id)).rejects.toMatchObject({ code: 'picture_needs_login' });
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   describe('logged in', () => {

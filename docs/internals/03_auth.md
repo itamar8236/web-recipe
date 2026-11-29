@@ -31,8 +31,14 @@ admin's data.
 
 A guest uses the app with nothing reaching the database: their tags and recipes live in
 memory in `frontend/lib/api.js` and are gone on reload ([Web UI → Data layer](./08_web-ui.md#data-layer)).
-Imports, the AI tools and Browse need an account; the frontend doesn't call them for a
-guest, and the backend refuses them anyway, since a guest has no session.
+- **Browse works for a guest**: with no session, `GET /api/browse` and the picture of a
+  public recipe answer like they do for a user (the guest sees every user's public recipes,
+  having none of their own). That is the owner's choice: public recipes are already shown to
+  every user, so reading them needs no account. Usernames show to anyone, as "Saved by".
+- Imports, the AI tools, a recipe's picture and saving a copy from Browse need an account.
+  A guest still sees them, turned off with a line saying they need a login, so they know
+  the app can do it; the frontend never calls them for a guest, and the backend refuses
+  them anyway (401).
 
 ## Login flow in the frontend
 

@@ -42,9 +42,8 @@ function RecipeView() {
   const [factor, setFactor] = useState(1);
   const [multiplyOpen, setMultiplyOpen] = useState(false);
   const [showStepIngredients, setShowStepIngredients] = useState(false);
-  // A guest's recipes are never sent anywhere, so public or private means nothing to them,
-  // and the AI tools need an account. Public or private is changed in the edit form; this
-  // page only says which it is.
+  // A guest's recipes are never sent anywhere, so public or private means nothing to them.
+  // Public or private is changed in the edit form; this page only says which it is.
   const loggedIn = useAuth().status === 'user';
   const [error, setError] = useState('');
   const [choosingShare, setChoosingShare] = useState(false);
@@ -313,14 +312,12 @@ function RecipeView() {
         </section>
       )}
 
-      {loggedIn && (
-        <RecipeAiTools
-          recipe={recipe}
-          lang={lang}
-          // Only the saved text and numbers are taken, so a heart tapped meanwhile isn't undone.
-          onSaved={(saved) => setRecipe((current) => ({ ...current, en: saved.en, he: saved.he, calories: saved.calories, protein: saved.protein }))}
-        />
-      )}
+      <RecipeAiTools
+        recipe={recipe}
+        lang={lang}
+        // Only the saved text and numbers are taken, so a heart tapped meanwhile isn't undone.
+        onSaved={(saved) => setRecipe((current) => ({ ...current, en: saved.en, he: saved.he, calories: saved.calories, protein: saved.protein }))}
+      />
 
       {error && <p className="error" role="alert">{error}</p>}
 

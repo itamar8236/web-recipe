@@ -15,8 +15,9 @@ base URL. A failure throws `ApiError` with the backend's code (`network` when un
 - **Guest mode** (`setGuestMode`): the tag and recipe functions use a fresh in-memory store
   instead. They trim and drop blank lines like the backend and make some of its checks with
   the same codes (`name_required`, `tag_exists`, `not_found`), but no length limits. Imports
-  and AI tools throw `import_needs_login`, Browse `browse_needs_login`, without calling the
-  backend. A guest's picture is kept as object URLs.
+  and AI tools throw `import_needs_login`, a picture `picture_needs_login` and a Browse copy
+  `copy_needs_login`, without calling the backend. Browse itself goes to the backend for a
+  guest too ([Login → Guests](./03_auth.md#guests)).
 - `setLoggedOutHandler` is called on `not_logged_in`, which brings back the login screen
   ([Login flow](./03_auth.md#login-flow-in-the-frontend)).
 
@@ -31,7 +32,8 @@ What each screen shows is in its component; these are the decisions behind them.
   the author show only on a recipe's own page, never on cards.
 - **Add recipe** is a popup, not a route: one link field (it never asks which site), "Write
   it manually", and "Choose photos" (an `accept="image/*"` input with no `capture`, so a
-  phone offers gallery, camera and files). A guest goes straight to the manual form. There is
+  phone offers gallery, camera and files). A guest gets the same popup with the link and the
+  photos turned off and a line saying why; only "Write it manually" works. There is
   no model choice. While photos upload every button is disabled, so a double tap can't send
   them twice; the input is cleared after each pick so the same photos can be read again.
 - **Import cards** sit on top of every tag view and aren't filtered by search. "Recipe ready"
@@ -39,7 +41,7 @@ What each screen shows is in its component; these are the decisions behind them.
   polls only while something runs and the page is visible.
 - **Recipe view**: its "Source" is the link (opens in a new tab), "From a photo" or "Added
   manually". The link is filled only by an import and is never editable. Tags are changed right here, every tap saving at once, never in the edit
-  form. The AI tools box (logged-in users only) shows every tool as a tile, so nothing has to
+  form. The AI tools box (turned off for a guest, with a line saying why) shows every tool as a tile, so nothing has to
   be discovered; tools read the text the page shows and save at once, asking first when they
   would overwrite text or numbers. "Scan the link again" asks first (it replaces edits) and
   holds the only model choice, "Use the best model", ticked while `models.bestAvailable`.
@@ -60,11 +62,13 @@ What each screen shows is in its component; these are the decisions behind them.
   only repeat the step; "salt to taste" still shows.
 - **Edit** writes one language at a time, the app's current one; the other is kept as is.
   The author and the calories and protein are the same in both languages. Public/private and
-  the picture only change the form until Save. No AI tools here, so it stays a plain form.
-- **Browse** (logged-in users only, `/browse`): two big tabs switch between "My recipes" and
+  the picture only change the form until Save. A guest's picture button is turned off, since
+  a picture is kept in the database. No AI tools here, so it stays a plain form.
+- **Browse** (`/browse`, for a guest too): two big tabs switch between "My recipes" and
   "From others". It loads by itself as the user scrolls (`IntersectionObserver`), with a
   "Show more" button too. While a search matches few, more pages keep loading until enough
-  match. "Save a copy" saves at once, with no question: a copy is easy to delete.
+  match. "Save a copy" saves at once, with no question: a copy is easy to delete. A guest's
+  is turned off, with a line saying it needs a login.
 - **My account** is a popup from the name in the header. No old password and no typing the
   new one twice (the owner's choice); it asks before saving. The admin also sees "Log in as
   another user" ([Login → Admin](./03_auth.md#admin-login-as-a-user)).
@@ -92,8 +96,8 @@ than a button that can't work.
   the link or text shows in a selected field to copy by hand.
 - The search box starts open but **not focused**, so a phone's keyboard doesn't cover the
   recipe. Browse searches both languages, so the receiver's language doesn't matter.
-- Logged out, the login screen comes first, then Browse with the search; a guest is told to
-  log in, like any visit to Browse.
+- Logged out, the login screen comes first, then Browse with the search; a guest sees it
+  too.
 
 ## Share to the app
 

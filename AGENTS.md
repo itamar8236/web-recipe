@@ -20,8 +20,9 @@ All of this is built, except what says *may come later*; the linked sections hav
 - **Users**: up to 50, each with their own data; nobody can change another user's. Anyone
   can sign up (username + password) until 50 exist, and a login is remembered on the
   device until the user logs out (`docs/internals/03_auth.md`).
-- **Guest mode**: fully usable, but nothing reaches the database. Imports, the AI tools
-  and Browse need an account, and the backend refuses them (`docs/internals/03_auth.md` → Guests).
+- **Guest mode**: fully usable, but nothing reaches the database. A guest browses public
+  recipes like any user; imports, the AI tools, pictures and saving a copy need an account:
+  the guest sees them turned off, and the backend refuses them (`docs/internals/03_auth.md` → Guests).
 - **Admin**: one, set in the database, never by sign-up. In "My account" they can log in
   as any other user with no password, until that device logs out (`docs/internals/03_auth.md` → Admin login as a user).
 - **Recipes** are stored in **both English and Hebrew**, are public or private, and are
@@ -60,7 +61,7 @@ All of this is built, except what says *may come later*; the linked sections hav
 - **Author and picture**: the model never guesses an author (`docs/internals/04_import.md` →
   Author), and a picture is **never an AI-generated picture of the dish** (`docs/internals/07_pictures.md`).
 - **Browse**: other users' public recipes in a random order, loading as the user
-  scrolls; one tap saves an identical copy as the user's own (`docs/internals/02_data.md` → Browse).
+  scrolls, for guests too; one tap saves an identical copy as the user's own (`docs/internals/02_data.md` → Browse).
 - The UI must be **extremely simple**: few screens, big obvious buttons, no learning curve.
 
 ### What this project is not
@@ -159,7 +160,8 @@ push, force-push or deletion). Your local checks are the only gate.
 - Call a model (Gemini, Groq) without the owner's OK in the chat: a real import, AI tool or
   script run locally spends real quota (`local-dev`). Reading any link's page locally, with
   no model call, needs no OK.
-- Add an API endpoint that skips the login check (only sign-up, login and logout are public).
+- Add an API endpoint that skips the login check (only sign-up, login and logout are
+  public, plus the guest's two reads of public data: the Browse feed and a public recipe's picture).
 - Start a server on :8787 or :3000: they're the owner's (`local-dev` → Ports).
 - Run `npm run deploy`, `wrangler deploy`, `wrangler login`, `wrangler secret`, or any
   wrangler command with `--remote`. Run the app only locally.

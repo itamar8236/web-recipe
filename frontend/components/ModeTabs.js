@@ -24,26 +24,23 @@ function ownsSidewaysDrag(element, stop) {
 }
 
 // The switch between the user's own recipes (Home) and other users' recipes (Browse), with
-// the page under it as `children`. `current` is 'mine' or 'browse'. With `show` false (a
-// guest: browsing needs an account) it renders only the page.
+// the page under it as `children`. `current` is 'mine' or 'browse'.
 //
 // On a phone the tabs are a secondary control: the page opens scrolled just past them, so
 // the content is at the top and scrolling up reveals them, and a sideways swipe anywhere on
 // the page switches between the two.
-export default function ModeTabs({ current, show = true, children }) {
+export default function ModeTabs({ current, children }) {
   const { lang, t } = useLanguage();
   const router = useRouter();
   const body = useRef(null);
   const touch = useRef(null);
 
   useEffect(() => {
-    if (!show || !window.matchMedia(PHONE).matches) return;
+    if (!window.matchMedia(PHONE).matches) return;
     const header = document.querySelector('header');
     const top = body.current.getBoundingClientRect().top + window.scrollY;
     window.scrollTo(0, Math.max(0, top - (header?.offsetHeight ?? 0) - 8));
-  }, [show]);
-
-  if (!show) return children;
+  }, []);
 
   function onTouchStart(event) {
     const point = event.touches[0];

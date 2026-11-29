@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import ModeTabs from '@/components/ModeTabs';
 import TagBar from '@/components/TagBar';
 import ImportCards, { useImports } from '@/components/ImportCards';
@@ -32,7 +31,7 @@ export default function HomePage() {
   const [importOpen, setImportOpen] = useState(false);
   const [deleted, setDeleted] = useState([]); // "Recently deleted", for the link and its dialog
   const [deletedOpen, setDeletedOpen] = useState(false);
-  // Importing needs an account, so a guest goes straight to the manual form.
+  // Importing needs an account: a guest still sees the import choices, turned off.
   const canImport = useAuth().status === 'user';
 
   const reloadRecipes = useCallback(() => {
@@ -112,7 +111,7 @@ export default function HomePage() {
   }
 
   return (
-    <ModeTabs current="mine" show={canImport}>
+    <ModeTabs current="mine">
     <div className={styles.layout}>
       <aside className={styles.side}>
         <div className={styles.tools}>
@@ -134,15 +133,9 @@ export default function HomePage() {
 
       <section className={styles.content}>
         <div className={styles.toolbar}>
-          {canImport ? (
-            <button type="button" className={`button ${styles.add}`} onClick={() => setImportOpen(true)}>
-              + {t.addRecipe}
-            </button>
-          ) : (
-            <Link href={newRecipeHref} className={`button ${styles.add}`}>
-              + {t.addRecipe}
-            </Link>
-          )}
+          <button type="button" className={`button ${styles.add}`} onClick={() => setImportOpen(true)}>
+            + {t.addRecipe}
+          </button>
         </div>
 
         {canImport && (
@@ -208,6 +201,7 @@ export default function HomePage() {
 
       {importOpen && (
         <ImportDialog
+          canImport={canImport}
           backAt={backAt}
           manualHref={newRecipeHref}
           onClose={() => setImportOpen(false)}

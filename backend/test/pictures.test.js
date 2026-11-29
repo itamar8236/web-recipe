@@ -151,10 +151,15 @@ describe('a recipe’s picture endpoints', () => {
     expect((await response.json()).error).toBe('picture_too_big');
   });
 
-  it('needs a session', async () => {
+  it('needs a session to change one, and shows a guest only a public one', async () => {
     const recipe = await newRecipe(dana);
     expect((await sendPicture(`/api/recipes/${recipe.id}/picture`, null)).status).toBe(401);
-    expect((await call(`/api/recipes/${recipe.id}/picture`)).status).toBe(401);
+    expect((await call(`/api/recipes/${recipe.id}/picture`, { method: 'DELETE' })).status).toBe(401);
+    await sendPicture(`/api/recipes/${recipe.id}/picture`, dana);
+
+    expect((await call(`/api/recipes/${recipe.id}/picture?size=thumb`)).status).toBe(200);
+    await as(dana).put(`/api/recipes/${recipe.id}/public`, { public: false });
+    expect((await call(`/api/recipes/${recipe.id}/picture`)).status).toBe(404);
   });
 
   it('never lets another user change a picture, or see a private one', async () => {

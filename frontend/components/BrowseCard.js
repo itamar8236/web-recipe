@@ -2,15 +2,18 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useAuth } from './Auth';
 import { useLanguage } from './Language';
 import { errorMessage, pickLanguage } from '@/lib/i18n';
 import * as api from '@/lib/api';
 import styles from './BrowseCard.module.css';
 
 // One recipe of another user in the Browse feed: its name, who saved it and its tags, the
-// whole recipe behind "Show recipe", and one button that saves the user's own copy.
+// whole recipe behind "Show recipe", and one button that saves the user's own copy. A
+// guest sees that button too, turned off, with a line saying a copy needs an account.
 export default function BrowseCard({ recipe }) {
   const { lang, t } = useLanguage();
+  const isGuest = useAuth().status === 'guest';
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState(null); // the id of the user's copy, once saved
@@ -91,7 +94,7 @@ export default function BrowseCard({ recipe }) {
           {open ? t.hideRecipe : t.showRecipe}
         </button>
         {savedId === null ? (
-          <button type="button" className={`button ${styles.action}`} disabled={saving} onClick={save}>
+          <button type="button" className={`button ${styles.action}`} disabled={saving || isGuest} onClick={save}>
             {saving ? t.saving : `+ ${t.saveCopy}`}
           </button>
         ) : (
@@ -101,6 +104,7 @@ export default function BrowseCard({ recipe }) {
           </p>
         )}
       </div>
+      {isGuest && <p className="hint">{t.errCopyNeedsLogin}</p>}
     </article>
   );
 }

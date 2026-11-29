@@ -8,7 +8,7 @@ import * as api from '@/lib/api';
 import { importPhotos } from '@/lib/photo';
 import styles from './ImportDialog.module.css';
 
-// What "+ Add recipe" opens for a logged-in user. Its main action is the link: the backend
+// What "+ Add recipe" opens. Its main action is the link: the backend
 // works out the site and which model reads it. Under it, "Choose photos" opens the phone's
 // own chooser (gallery, camera or files; no `capture`, so the gallery is offered) for 1 to 7
 // pictures of one written recipe, which are uploaded at once. Only "Write it manually" opens
@@ -16,11 +16,14 @@ import styles from './ImportDialog.module.css';
 // of each photo is sent too, and the backend keeps the one the model chose as the recipe's
 // picture (importPhotos in lib/photo.js). `backAt` is
 // when a used-up daily limit resets, for the error that mentions it.
-export default function ImportDialog({ backAt, manualHref, onClose, onStarted, onModelsStale }) {
+// A guest (`canImport` false) sees the link and photos too, turned off with a line saying
+// they need an account, so they know the app can do it; only "Write it manually" works.
+export default function ImportDialog({ canImport, backAt, manualHref, onClose, onStarted, onModelsStale }) {
   const { t } = useLanguage();
   const router = useRouter();
   const ref = useRef(null);
   const inputRef = useRef(null);
+  const manualRef = useRef(null);
   const fileRef = useRef(null);
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
@@ -30,8 +33,8 @@ export default function ImportDialog({ backAt, manualHref, onClose, onStarted, o
   useEffect(() => {
     ref.current.showModal();
     // Set by hand because opening a dialog moves focus to its first button, the ×.
-    inputRef.current.focus();
-  }, []);
+    (canImport ? inputRef : manualRef).current.focus();
+  }, [canImport]);
 
   function writeManually() {
     if (!busy) router.push(manualHref);
@@ -68,7 +71,7 @@ export default function ImportDialog({ backAt, manualHref, onClose, onStarted, o
 
   function submit(event) {
     event.preventDefault();
-    if (url.trim()) start();
+    if (canImport && url.trim()) start();
   }
 
   return (
@@ -99,6 +102,7 @@ export default function ImportDialog({ backAt, manualHref, onClose, onStarted, o
             <input
               id="import-link"
               ref={inputRef}
+              disabled={!canImport}
               className="field"
               dir="ltr"
               inputMode="url"
@@ -114,13 +118,14 @@ export default function ImportDialog({ backAt, manualHref, onClose, onStarted, o
               }}
             />
             {error && <p className="error" role="alert">{error}</p>}
+            {!canImport && <p className="hint">{t.errImportNeedsLogin}</p>}
           </div>
 
           <div className={styles.actions}>
-            <button type="submit" className="button" disabled={busy !== null || !url.trim()}>
+            <button type="submit" className="button" disabled={!canImport || busy !== null || !url.trim()}>
               {busy === 'link' ? t.importStarting : t.importButton}
             </button>
-            <button type="button" className="button secondary" disabled={busy !== null} onClick={writeManually}>
+            <button type="button" ref={manualRef} className="button secondary" disabled={busy !== null} onClick={writeManually}>
               {t.writeManually}
             </button>
           </div>
@@ -128,7 +133,7 @@ export default function ImportDialog({ backAt, manualHref, onClose, onStarted, o
           <button
             type="button"
             className={`button secondary ${styles.photo}`}
-            disabled={busy !== null}
+            disabled={!canImport || busy !== null}
             onClick={() => fileRef.current.click()}
           >
             {busy === 'photo' ? t.uploadingPhoto : t.choosePhoto}

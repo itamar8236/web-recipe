@@ -98,18 +98,10 @@ let guest = false;
 let nextId = 0;
 let memory = { tags: [], recipes: [] };
 
-// A guest's pictures are object URLs of Blobs held in memory, freed when they go.
-function freePicture(picture) {
-  if (!picture) return;
-  URL.revokeObjectURL(picture.url);
-  URL.revokeObjectURL(picture.thumb);
-}
-
 // Called on every change of who uses the app. A guest starts from an empty app, and one
 // guest's data never shows for the next person.
 export function setGuestMode(on) {
   guest = on;
-  for (const recipe of memory.recipes) freePicture(recipe.picture);
   memory = { tags: [], recipes: [] };
 }
 
@@ -278,7 +270,6 @@ export async function setRecipePublic(id, isPublic) {
 
 export async function deleteRecipe(id) {
   if (guest) {
-    freePicture(findRecipe(id)?.picture);
     memory.recipes = memory.recipes.filter((r) => r.id !== id);
     dropUnusedTags();
     return;
@@ -311,32 +302,21 @@ const pictureForm = ({ full, thumb }) => {
 };
 
 // Sets the recipe's picture ({ full, thumb }, from makePicture in lib/picture.js),
-// replacing any it had. Returns the new `picture` ({ url, thumb }).
+// replacing any it had. Returns the new `picture` ({ url, thumb }). A picture is stored in
+// the database, so a guest's recipes never have one.
 export async function setRecipePicture(id, picture) {
-  if (guest) {
-    const recipe = findRecipe(id);
-    if (!recipe) throw new ApiError(404, 'not_found');
-    freePicture(recipe.picture);
-    recipe.picture = { url: URL.createObjectURL(picture.full), thumb: URL.createObjectURL(picture.thumb) };
-    return copy(recipe.picture);
-  }
+  if (guest) throw new ApiError(403, 'picture_needs_login');
   return (await dataRequest(`/api/recipes/${id}/picture`, 'PUT', pictureForm(picture))).picture;
 }
 
 export async function removeRecipePicture(id) {
-  if (guest) {
-    const recipe = findRecipe(id);
-    if (!recipe) throw new ApiError(404, 'not_found');
-    freePicture(recipe.picture);
-    recipe.picture = null;
-    return;
-  }
+  if (guest) throw new ApiError(403, 'picture_needs_login');
   await dataRequest(`/api/recipes/${id}/picture`, 'DELETE');
 }
 
 // ---- Browse: other users' public recipes ----
 // A browsed recipe is { id, owner, tags: [name], link, picture, en, he }: who saved it and its tags
-// by name. It needs an account, like everything that reads the database.
+// by name. A guest reads it too (it is public); only saving a copy needs an account.
 
 // A number for a new random order of the feed (the backend's order depends on it).
 export const newBrowseSeed = () => 1 + Math.floor(Math.random() * 1000000);
@@ -345,14 +325,14 @@ export const newBrowseSeed = () => 1 + Math.floor(Math.random() * 1000000);
 // 'random': the order `seed` gives). `after` is the `next` of the page before (null for
 // the first). Returns { recipes, next }, `next` null on the last page.
 export async function getBrowse(seed, after = null, sort = 'random') {
-  if (guest) throw new ApiError(403, 'browse_needs_login');
   const order = sort === 'random' ? `seed=${seed}` : `sort=${sort}`;
   return dataRequest(`/api/browse?${order}${after ? `&after=${after}` : ''}`);
 }
 
-// Saves the user's own copy of a browsed recipe. Returns the new recipe.
+// Saves the user's own copy of a browsed recipe. Returns the new recipe. A guest may
+// browse (the backend lets anyone read public recipes) but has nowhere to save a copy.
 export async function copyRecipe(id) {
-  if (guest) throw new ApiError(403, 'browse_needs_login');
+  if (guest) throw new ApiError(403, 'copy_needs_login');
   return (await dataRequest(`/api/browse/${id}/copy`, 'POST', {})).recipe;
 }
 

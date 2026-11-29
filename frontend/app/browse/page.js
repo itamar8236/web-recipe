@@ -2,12 +2,10 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import BackLink from '@/components/BackLink';
 import BrowseCard from '@/components/BrowseCard';
 import ModeTabs from '@/components/ModeTabs';
 import SearchBox from '@/components/SearchBox';
 import SortMenu from '@/components/SortMenu';
-import { useAuth } from '@/components/Auth';
 import { useLanguage } from '@/components/Language';
 import { errorMessage } from '@/lib/i18n';
 import { matchesSearch } from '@/lib/search';
@@ -153,20 +151,9 @@ function BrowseFeed() {
   );
 }
 
+// For a logged-in user and a guest alike: public recipes are for everyone to read. Only
+// "Save a copy" needs an account (BrowseCard).
 export default function BrowsePage() {
-  const { t } = useLanguage();
-  const { status } = useAuth();
-
-  // Browsing reads the database, so it needs an account: a guest is told so.
-  if (status !== 'user') {
-    return (
-      <div className={styles.empty}>
-        <p className={styles.emptyTitle}>{t.errBrowseNeedsLogin}</p>
-        <BackLink className="button secondary">{t.back}</BackLink>
-      </div>
-    );
-  }
-
   return (
     <ModeTabs current="browse">
       <Suspense fallback={null}>

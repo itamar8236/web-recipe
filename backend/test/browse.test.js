@@ -135,15 +135,25 @@ describe('browse', () => {
   it('rejects an unknown sort', async () => {
     expect((await as(noa).get('/api/browse?sort=tastiest')).status).toBe(400);
     expect((await as(noa).get('/api/browse?sort=random')).status).toBe(400); // random needs a seed
-    expect((await call('/api/browse?sort=newest')).status).toBe(401);
   });
 
-  it('rejects a bad seed or page mark, and needs a login', async () => {
+  it('shows a guest (no session) every public recipe, but never lets them save a copy', async () => {
+    const toast = await newRecipe(dana, 'Toast');
+    const soup = await newRecipe(noa, 'Soup');
+    await as(noa).put(`/api/recipes/${soup.id}/public`, { public: false });
+
+    const page = await (await call('/api/browse?seed=7')).json();
+    expect(page.recipes.map((recipe) => [recipe.en.name, recipe.owner])).toEqual([['Toast', 'dana']]);
+    expect((await call('/api/browse?sort=newest')).status).toBe(200);
+    expect((await call('/api/browse?seed=0')).status).toBe(400);
+    expect((await call(`/api/browse/${toast.id}/copy`, { method: 'POST', body: {} })).status).toBe(401);
+  });
+
+  it('rejects a bad seed or page mark', async () => {
     expect((await as(noa).get('/api/browse')).status).toBe(400);
     expect((await as(noa).get('/api/browse?seed=0')).status).toBe(400);
     expect((await as(noa).get('/api/browse?seed=abc')).status).toBe(400);
     expect((await as(noa).get('/api/browse?seed=5&after=x.y')).status).toBe(400);
-    expect((await call('/api/browse?seed=5')).status).toBe(401);
     expect((await as(noa).post('/api/browse', {})).status).toBe(405);
   });
 });
