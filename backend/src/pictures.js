@@ -250,7 +250,7 @@ const pictureError = (error) => fail(error === 'picture_too_big' ? 413 : 400, er
 
 // ---- Endpoints ----
 
-// The owner's picture, or anyone's (logged in) when the recipe is public, as Browse shows it.
+// The owner's picture, or anyone's (a guest's too) when the recipe is public, as Browse shows it.
 async function getPicture(request, env, userId, recipeId) {
   const size = new URL(request.url).searchParams.get('size') === 'thumb' ? 'thumb' : 'full';
   const row = await env.DB.prepare(

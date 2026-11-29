@@ -8,7 +8,8 @@ migrations on production) are in the [database runbook](../operations/00_databas
 ## Ownership
 
 - Every user has their own tags and recipes; nobody changes another user's. Other users
-  can only read a **public** recipe (`recipes.is_public`), through Browse, and copy it.
+  can only read a **public** recipe (`recipes.is_public`), through Browse, and copy it; a
+  guest can read it too, but not copy it.
 - Deleting a user deletes all their data at once, Recently deleted and pictures included.
 
 ## Tags

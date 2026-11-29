@@ -64,8 +64,8 @@ Journeys:
 1. Sign up (50-user cap, two sign-ups at once), log in, stay logged in, log out.
 2. Change own username, password or defaults: other devices stay logged in.
 3. Admin logs in as a user, then that user is deleted (all their data and sessions gone).
-4. Guest mode: nothing reaches D1; imports, AI tools and Browse refused by the backend,
-   not just hidden in the UI.
+4. Guest mode: nothing reaches D1; Browse reads public recipes only; imports, AI tools,
+   pictures and copies refused by the backend, not just turned off in the UI.
 5. Tags and recipes: add, edit, delete, favorite, public/private; a tag no recipe has is
    deleted; renaming onto another tag's name.
 6. Recently deleted: delete, restore with tags and picture, the daily purge after 30 days.

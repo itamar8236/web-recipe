@@ -9,7 +9,9 @@ pages linked from each section.
 
 - JSON in and out. Errors are `{ "error": "<code>" }`; `errorMessage()` in
   `frontend/lib/i18n.js` turns a code into text.
-- Every endpoint needs a session (401 `not_logged_in`) except register, login and logout.
+- Every endpoint needs a session (401 `not_logged_in`) except register, login and logout,
+  and, for a guest, `GET /api/browse` and `GET /api/recipes/:id/picture` of a public recipe
+  ([Login → Guests](./03_auth.md#guests)).
   Unknown paths are 404 when logged in; a known path with the wrong method is 405
   `method_not_allowed`, except under `/api/auth/` and `/api/admin/`, which match method and
   path together, so a wrong method there is 401 `not_logged_in` when logged out and 404
@@ -18,7 +20,8 @@ pages linked from each section.
   ([Login](./03_auth.md#admin-login-as-a-user)). Another user's tag, recipe or import
   answers 404, exactly like one that doesn't exist.
 - A user the admin hasn't approved yet ([Login](./03_auth.md#approving-sign-ups)) gets 403
-  `pending_approval` from everything except `GET /api/auth/me` and logout.
+  `pending_approval` from everything except `GET /api/auth/me`, logout and a guest's reads
+  (Browse and public pictures), which answer as for a guest.
 - A body must be JSON with `Content-Type: application/json` (400 `invalid_request`
   otherwise), except the multipart uploads below. That header, and `PUT` for picture
   uploads, keep another site's plain HTML form from sending these requests: a form can
@@ -60,7 +63,7 @@ by import or by copying) starts public, and copying a recipe in Browse copies it
 | `DELETE /api/recipes/:id` | Move it, with its picture, to Recently deleted | 200 `{ok}` | 404 |
 | `GET /api/deleted-recipes` | The user's deleted recipes from the last 30 days, most recently deleted first | 200 `{recipes: [{id, en: {name}, he: {name}, deletedAt, expiresAt}]}` | |
 | `POST /api/deleted-recipes/:id/restore` | Put it back among the user's recipes, with its tags | 200 `{recipe, tags}` | 404 (not theirs, already restored, or over 30 days old) |
-| `GET /api/recipes/:id/picture[?size=thumb]` | The recipe's picture (or its thumb): yours, or anyone's public one (Browse) | 200 the bytes, `Cache-Control: private, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff` | 404 (no picture, or another user's private recipe) |
+| `GET /api/recipes/:id/picture[?size=thumb]` | The recipe's picture (or its thumb): yours, or anyone's public one (Browse), also with no session | 200 the bytes, `Cache-Control: private, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff` | 404 (no picture, or another user's private recipe) |
 | `PUT /api/recipes/:id/picture`, multipart `full` + `thumb` | Set the picture the user chose, replacing any | 200 `{picture}` | 400 `picture_invalid`; 413 `picture_too_big`; 404 |
 | `DELETE /api/recipes/:id/picture` | Remove its picture | 200 `{ok}` | 404 |
 
@@ -87,8 +90,8 @@ and `thumb` at most 100,000; anything else is `picture_invalid` / `picture_too_b
 
 | Endpoint | Purpose | Success | Errors |
 |---|---|---|---|
-| `GET /api/browse?seed=<n>[&after=<next>]` or `?sort=<order>[&after=<next>]` | One page (10) of other users' public recipes | 200 `{recipes, next}` | 400 `invalid_request` (an unknown `sort`, `seed` not a whole number from 1 to 1000002, or a bad `after`) |
-| `POST /api/browse/:id/copy` `{}` | Save your own copy of that recipe | 201 `{recipe}` (the new one) | 404 `not_found` (missing, private, or your own) |
+| `GET /api/browse?seed=<n>[&after=<next>]` or `?sort=<order>[&after=<next>]` | One page (10) of other users' public recipes; with no session (a guest), every user's | 200 `{recipes, next}` | 400 `invalid_request` (an unknown `sort`, `seed` not a whole number from 1 to 1000002, or a bad `after`) |
+| `POST /api/browse/:id/copy` `{}` | Save your own copy of that recipe | 201 `{recipe}` (the new one) | 404 `not_found` (missing, private, or your own), 401 `not_logged_in` |
 
 A browsed recipe is `{ id, owner, tags, link, fromPhoto, author, picture, en, he }`:
 `owner` is the username of who saved it and `tags` its tag **names** (ids mean nothing to

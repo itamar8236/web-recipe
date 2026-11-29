@@ -23,7 +23,8 @@ function RecipeForm() {
   const [attempt, setAttempt] = useState(0); // bumped by "Try again"
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  // Public or private needs an account: a guest's recipes are never sent anywhere.
+  // Public or private and the picture need an account: a guest's recipes are never sent
+  // anywhere. A guest sees the picture button turned off, with a line saying why.
   const auth = useAuth();
   const loggedIn = auth.status === 'user';
   // Saved with the form, so Cancel leaves it as it was. A new recipe starts with the default.
@@ -235,7 +236,7 @@ function RecipeForm() {
           <button
             type="button"
             className={`button secondary ${styles.pictureButton}`}
-            disabled={saving || preparingPicture}
+            disabled={!loggedIn || saving || preparingPicture}
             onClick={() => fileRef.current.click()}
           >
             {preparingPicture ? t.preparingPicture : shownPicture ? t.changePicture : t.choosePicture}
@@ -252,6 +253,7 @@ function RecipeForm() {
           )}
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={pictureChosen} />
         </div>
+        {!loggedIn && <p className="hint">{t.errPictureNeedsLogin}</p>}
       </div>
 
       {loggedIn && (

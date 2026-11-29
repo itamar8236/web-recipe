@@ -42,7 +42,8 @@ the browser ([Pictures](./07_pictures.md)).
 Each of these is the only place that knows its subject, so a change stays in one file:
 
 - **`src/index.js`**: routes and the login check. Every `/api/*` route needs a session
-  except sign-up, login and logout.
+  except sign-up, login and logout, and the guest's reads of public data
+  ([Login → Guests](./03_auth.md#guests)).
 - **`src/data.js`**: every query on a user's tags and recipes is filtered by the acting user.
   `src/browse.js` is the only code that reads another user's recipes.
 - **`src/pictures.js`**: the only file that touches picture bytes.

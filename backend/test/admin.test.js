@@ -100,11 +100,14 @@ describe('sign-ups waiting for approval', () => {
     expect(dana.user).toMatchObject({ username: 'dana', pending: true });
     const me = await (await call('/api/auth/me', { cookie: dana.cookie })).json();
     expect(me.user.pending).toBe(true);
-    for (const path of ['/api/recipes', '/api/tags', '/api/browse', '/api/admin/pending']) {
+    for (const path of ['/api/recipes', '/api/tags', '/api/admin/pending']) {
       const response = await call(path, { cookie: dana.cookie });
       expect(response.status).toBe(403);
       expect((await response.json()).error).toBe('pending_approval');
     }
+    // Meanwhile they use the app as a guest, who reads Browse but can't save a copy.
+    expect((await call('/api/browse?seed=7', { cookie: dana.cookie })).status).toBe(200);
+    expect((await call('/api/browse/1/copy', { method: 'POST', body: {}, cookie: dana.cookie })).status).toBe(403);
     const update = await call('/api/auth/me', { method: 'PUT', cookie: dana.cookie, body: { defaultPublic: false } });
     expect(update.status).toBe(403);
   });

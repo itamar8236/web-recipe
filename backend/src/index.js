@@ -199,6 +199,13 @@ async function handleApi(request, env, path) {
   if (method === 'POST' && path === '/api/auth/logout') return logout(request, env);
 
   const user = await getSessionUser(request, env);
+  // A guest may read what every user can already see: the Browse feed of public recipes
+  // and their pictures. Saving a copy still needs a login. A sign-up still waiting for
+  // approval uses the app as a guest, with its session cookie, so it reads them the same way.
+  if (method === 'GET' && (!user || user.approved !== 1)) {
+    if (path === '/api/browse') return handleBrowse(request, env, path, null);
+    if (/^\/api\/recipes\/\d+\/picture$/.test(path)) return handlePictures(request, env, path, null);
+  }
   if (!user) return fail(401, 'not_logged_in');
 
   if (method === 'GET' && path === '/api/auth/me') return json({ user: publicUser(user) });

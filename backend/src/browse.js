@@ -28,10 +28,11 @@ const ORDER_KEYS = {
   kcal_low: 'COALESCE(r.calories, 10001)',
 };
 
-// What Browse may show the user (?1): every public recipe of another user. A copy is a
+// What Browse may show the user (?1, null for a guest): every public recipe of another
+// user. `IS NOT`, since `<> NULL` would match nothing. A copy is a
 // plain recipe with no link to its original, so a recipe the user already saved shows
 // again, and so does another user's public copy of it (the owner's choice: simple).
-const VISIBLE = 'r.user_id <> ?1 AND r.is_public = 1';
+const VISIBLE = 'r.user_id IS NOT ?1 AND r.is_public = 1';
 
 const TAG_NAMES = `(SELECT json_group_array(tags.name) FROM recipe_tags
   JOIN tags ON tags.id = recipe_tags.tag_id WHERE recipe_tags.recipe_id = r.id)`;
