@@ -44,14 +44,19 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     // A data request that finds the session gone (e.g. the session was removed on the
     // server) brings back the login screen.
-    api.setLoggedOutHandler(() => setAuth({ status: 'anonymous', user: null }));
-  }, []);
+    api.setLoggedOutHandler(() => {
+      setLang('he');
+      setAuth({ status: 'anonymous', user: null });
+    });
+  }, [setLang]);
 
   // A guest's data lives only in memory and a user's comes from the backend. Every change
   // of who uses the app also empties the guest store, so one guest's data never shows
-  // for the next person.
+  // for the next person. Going back to the login screen also goes back to Hebrew, so a
+  // user's own default language never carries over to the next person on the device.
   const switchTo = (next) => {
     api.setGuestMode(next.status === 'guest');
+    if (next.status === 'anonymous') setLang('he');
     setAuth(next);
   };
 
