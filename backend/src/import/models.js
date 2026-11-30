@@ -9,7 +9,7 @@
 // times a day each.
 
 import { ImportError } from './errors.js';
-import { callFallbackModel } from './groq.js';
+import { callFallbackModel, RequestTooLargeError } from './groq.js';
 import { ModelBusyError, ModelUnusableError, QuotaError } from './llm.js';
 
 const list = (text) =>
@@ -228,15 +228,25 @@ async function callBest(job, deps, request) {
 
 // The fallback model, from another provider, for when every model in a list is busy or
 // out. It reads text only, so a request with a video, a photo or a page to open never reaches it, and it is off until
-// its key is set (GROQ_API_KEY). It gets the request's `fallbackPrompt` when there is one: the
-// same prompt with less of the page, to fit its small limit (stages.js). Returns null when it can't answer either.
+// its key is set (GROQ_API_KEY). It gets the whole prompt first; only when it says that is too
+// large does it get the request's `fallbackPrompt`, the same prompt with less of the page
+// (stages.js). Returns null when it can't answer either.
 async function callFallback({ env, fallbackLlm = callFallbackModel }, request) {
   const model = env.LLM_FALLBACK_MODEL;
   if (!model || !env.GROQ_API_KEY || request.videoUrl || request.images?.length || request.pageUrl) return null;
-  const { fallbackPrompt, ...rest } = request;
-  try {
-    const fallback = await callUnlessOut({ env, llm: fallbackLlm, model, request: { ...rest, prompt: fallbackPrompt ?? rest.prompt } });
+  const { fallbackPrompt, ...whole } = request;
+  const send = async (sent) => {
+    const fallback = await callUnlessOut({ env, llm: fallbackLlm, model, request: sent });
     return fallback.out ? null : { output: fallback.output, model };
+  };
+  try {
+    try {
+      return await send(whole);
+    } catch (error) {
+      if (!(error instanceof RequestTooLargeError) || !fallbackPrompt) throw error;
+      console.log(`Fallback model ${model}: the request is too large, sending less of the text`);
+      return await send({ ...whole, prompt: fallbackPrompt });
+    }
   } catch (error) {
     if (error instanceof ModelBusyError) return null;
     if (!(error instanceof ModelUnusableError)) throw error;
