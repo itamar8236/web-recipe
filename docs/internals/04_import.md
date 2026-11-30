@@ -67,7 +67,11 @@ so the pasted link itself is fetched, and that is guarded:
 - The model gets what a reader sees: scripts, styles, menus, footers, sidebars and buttons
   dropped, one block per line, capped in length. A schema.org `Recipe` block (JSON-LD) goes
   first when it has ingredients and steps, followed by the page text anyway, since such
-  blocks often leave a part out (a topping's ingredients).
+  blocks often leave a part out (a topping's ingredients). With no `Recipe` block, an
+  article block's `articleBody` goes first instead, but only when the page text lacks part
+  of it: news sites (maariv.co.il) fill parts of the recipe in the browser, so only that
+  block holds all of it, while most blogs' pages already hold their whole article and are
+  sent once. Its author is the article's writer, so it is not taken.
 - The prompt says menus, ads, comments and other recipes' titles are not the recipe. No
   recipe → `no_recipe`, several → `multiple_recipes`, too little text → `no_recipe` with no
   model call.
@@ -149,9 +153,11 @@ Workflow: meta has nothing to fetch, video is skipped, extract waits for every f
 - **Retry** keeps `state.photos` and the best model; after Google's 48 hours it fails with
   `photo_expired`. A row from before multi-photo holds `state.photo`; the stages read it as
   one photo and a Retry turns it into `photos`.
-- **Copyright block**: Google refuses (`recitation`) to write out text it recognises as a
-  published recipe, and every model refuses the same way, so the import fails at once with
-  `photo_copyrighted` instead of trying the others.
+- **Copyright block**: Google refuses (`recitation`) an answer that would copy text it
+  recognises as published (a cookbook page, a recipe site's screenshot). It checks the
+  answer, not the photo, and no setting turns it off. So the photos are asked about once
+  more with the ingredients copied and each step in the model's own words, which copies
+  less; only a second refusal fails the import with `photo_copyrighted`.
 
 ## Author
 
@@ -238,7 +244,7 @@ everything the model returns is untrusted and validated before it's stored.
 | No model it could use can run (all retired or key refused) | `llm_error` | no | yes |
 | Stuck for 30 minutes | `timed_out` | no | yes |
 | Photo: Google refused the picture, or couldn't process it | `photo_unreadable` | no | no |
-| Photo: Google won't write out a published recipe (`recitation`) | `photo_copyrighted` | no | no |
+| Photo: Google won't write out a published recipe (`recitation`), even in its own words | `photo_copyrighted` | no | no |
 | Photo: an uploaded file is gone (a Retry after Google's 48 hours) | `photo_expired` | no | no |
 | Photos: not all parts of one recipe | `photos_unrelated` | no | no |
 
@@ -262,8 +268,9 @@ Accepted:
   one that comes and goes.
 - A photo import's Retry works only for 48 hours; then it fails with `photo_expired` and the
   user chooses the photos again.
-- Google refuses to write out a recipe it recognises as published (a famous chef's page), so
-  such a photo fails with `photo_copyrighted`; the user adds it manually.
+- A photo of a published recipe that Google won't write out even in its own words fails with
+  `photo_copyrighted`; the user adds it manually. When the second ask works, that recipe's
+  steps are the model's rewording, not the page's exact words.
 
 Small gaps, all rare and harmless:
 

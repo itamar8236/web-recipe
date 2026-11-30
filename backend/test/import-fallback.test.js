@@ -3,9 +3,10 @@
 
 import { env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { callFallbackModel } from '../src/import/groq.js';
+import { callFallbackModel, RequestTooLargeError } from '../src/import/groq.js';
 import { ModelBusyError, ModelUnusableError, QuotaError } from '../src/import/llm.js';
 import { callChosenModel, quotaDay } from '../src/import/models.js';
+import { runStage, STAGES } from '../src/import/stages.js';
 import { handleTranslate } from '../src/translate.js';
 import { insertImport, insertUser } from './helpers.js';
 
@@ -140,6 +141,47 @@ describe('the fallback model in the model policy', () => {
   });
 });
 
+// Groq's free plan refuses a request over 8,000 tokens a minute (413), and a long Hebrew
+// page ran to 9,649 (seen 2026-11-23), so the fallback could never read one.
+describe('a long web page on the fallback model', () => {
+  const TEXT = 'מתכון ארוך עם הרבה סיפורים לפני המצרכים. '.repeat(480).slice(0, 20000).trim();
+  const extractLongPage = async (fallbackLlm) => {
+    const row = await insertImport(await insertUser(), {
+      platform: 'web',
+      source_id: 'https://recipes.example.co.il/tart/',
+      source_url: 'https://recipes.example.co.il/tart/',
+      quota_day: today(),
+      stage: 'extract',
+      state: JSON.stringify({ meta: { text: TEXT, transcript: '', video: null }, done: ['meta', 'video'], version: 2 }),
+    });
+    const llm = answering(busy());
+    await runStage(withKey, row.id, row.attempt, STAGES.find((s) => s.name === 'extract'), { llm, fallbackLlm }).catch(() => {});
+    return llm;
+  };
+
+  it('gets the whole page first, as Gemini does', async () => {
+    const fallbackLlm = answering(ANSWER);
+    const llm = await extractLongPage(fallbackLlm);
+    expect(llm.mock.calls[0][0].prompt).toContain(TEXT);
+    expect(fallbackLlm).toHaveBeenCalledTimes(1);
+    expect(fallbackLlm.mock.calls[0][0].prompt).toContain(TEXT);
+  });
+
+  it('gets the page cut to fit, and told so, only when it says the request is too large', async () => {
+    const fallbackLlm = answering(new RequestTooLargeError('Groq 413: Request too large'), ANSWER);
+    await extractLongPage(fallbackLlm);
+    expect(fallbackLlm).toHaveBeenCalledTimes(2);
+    const { prompt } = fallbackLlm.mock.calls[1][0];
+    expect(prompt).toContain(TEXT.slice(0, 1000));
+    expect(prompt).not.toContain(TEXT);
+    expect(prompt).toContain('</description>');
+    expect(prompt).toContain('was cut short');
+    expect(prompt.length).toBeLessThan(13000);
+    // A refused request is never served, so it is given back to the day's count.
+    expect(await usage(FALLBACK)).toBe(1);
+  });
+});
+
 describe('translation with the fallback model', () => {
   const SOURCE = { name: 'Tea', ingredients: ['1 cup water'], steps: ['Boil the water'] };
   const HEBREW = { name: 'תה', ingredients: ['כוס מים'], steps: ['מרתיחים את המים'] };
@@ -225,6 +267,7 @@ describe('callFallbackModel: Groq’s request format', () => {
     ['a model that is gone', { error: { message: 'model not found' } }, 404, { name: 'ModelUnusableError', detail: 'Groq 404: {"error":{"message":"model not found"}}' }],
     ['a key Groq does not take', { error: { message: 'Invalid API Key' } }, 401, { name: 'ModelUnusableError' }],
     ['a server error', { error: {} }, 500, { code: 'llm_error', retryable: true }],
+    ['a request over its tokens-a-minute limit', { error: { code: 'rate_limit_exceeded' } }, 413, { name: 'RequestTooLargeError' }],
   ])('fails on %s', async (_, body, status, expected) => {
     reply(body, status);
     expect(await call().catch((e) => e)).toMatchObject(expected);

@@ -10,7 +10,7 @@ its daily limit is config, in `vars` of [`backend/wrangler.jsonc`](../../backend
 |---|---|
 | `LLM_IMPORT_MODELS` | Imports, Retries and re-scans, in this order |
 | `LLM_TRANSLATE_MODELS` | The AI tools: short text work for the small model, which leaves the stronger models' few daily requests for videos and photos |
-| `LLM_FALLBACK_MODEL` (Groq) | After either list, only for a request with **no video, photo or page to open**; off until `GROQ_API_KEY` is set |
+| `LLM_FALLBACK_MODEL` (Groq) | After either list, only for a request with **no video, photo or page to open**; off until `GROQ_API_KEY` is set. Its free plan refuses (413) a request over 8,000 tokens a minute, which a long Hebrew page goes over, so only then does an import send it again with the post's text cut (`FALLBACK_TEXT_LENGTH` in `stages.js`) and the model told so |
 | `LLM_BEST_MODEL` | When the user asks for it, and first for every photo import |
 | `LLM_DAILY_LIMITS` | Every model's requests a day: what AI Studio and Groq showed the owner. A model missing from it is never called |
 | `LLM_BUSY_RETRY_MS` | The AI tools only: the waits before trying every model again when all were busy |

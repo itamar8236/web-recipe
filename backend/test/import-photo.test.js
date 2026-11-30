@@ -216,12 +216,27 @@ describe('stages for a photo', () => {
     expect(files.remove).toHaveBeenCalledWith({ env, file: FILE });
   });
 
-  it('fails photo_copyrighted, for good, when Google won’t copy a published recipe, and deletes it', async () => {
+  // Google blocks an answer that copies published text (recitation), so the second ask has
+  // the steps written in the model's own words.
+  it('asks once more for the steps in the model’s own words when Google won’t copy a published recipe', async () => {
+    const row = await atExtract(await insertUser());
+    const files = fakeFiles();
+    const llm = fakeLlm(new RecitationError(), ONE);
+    await runStage(env, row.id, row.attempt, stage('extract'), { llm, files });
+    expect(llm).toHaveBeenCalledTimes(2);
+    expect(llm.mock.calls[0][0].prompt).not.toContain('own words');
+    expect(llm.mock.calls[1][0].prompt).toContain('own words');
+    expect(llm.mock.calls[1][0].images).toEqual([{ uri: FILE.uri, mimeType: 'image/jpeg' }]);
+    expect(await reload(row)).toMatchObject({ stage: 'save', status: 'running', error: null });
+    expect(files.remove).not.toHaveBeenCalled();
+  });
+
+  it('fails photo_copyrighted, for good, when Google won’t give it in its own words either, and deletes it', async () => {
     const row = await atExtract(await insertUser());
     const files = fakeFiles();
     const llm = fakeLlm(new RecitationError());
     await expectFailure(runStage(env, row.id, row.attempt, stage('extract'), { llm, files }), row, 'photo_copyrighted');
-    expect(llm).toHaveBeenCalledTimes(1);
+    expect(llm).toHaveBeenCalledTimes(2);
     expect(files.remove).toHaveBeenCalledWith({ env, file: FILE });
   });
 

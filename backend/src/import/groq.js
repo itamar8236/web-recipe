@@ -10,6 +10,16 @@ const REQUEST_TIMEOUT_MS = 2 * 60 * 1000;
 const DEFAULT_RETRY_DELAY_MS = 20 * 1000;
 const MAX_RETRY_DELAY_MS = 60 * 1000;
 
+// Groq's free plan refuses (413) a request over its tokens-a-minute limit, which a long Hebrew
+// page goes over by itself. The caller may send it again with less of the page (models.js).
+// It is a model that can't run this request, so the reserved call is given back like one.
+export class RequestTooLargeError extends ModelUnusableError {
+  constructor(detail) {
+    super(detail);
+    this.name = 'RequestTooLargeError';
+  }
+}
+
 function retryDelayFrom(response) {
   const seconds = Number.parseFloat(response.headers.get('retry-after'));
   return seconds >= 0 ? Math.min(seconds * 1000, MAX_RETRY_DELAY_MS) : DEFAULT_RETRY_DELAY_MS;
@@ -53,6 +63,7 @@ export async function callFallbackModel({ env, model, prompt, schema }) {
     if (response.status === 429) throw new QuotaError({ daily: false, retryDelayMs: retryDelayFrom(response) });
     const detail = `Groq ${response.status}: ${text}`.slice(0, 500);
     if (response.status === 503) throw new ModelBusyError(detail);
+    if (response.status === 413) throw new RequestTooLargeError(detail);
     // A 400 here is usually the model failing to write JSON that fits the schema.
     if (response.status === 400 && text.includes('json_validate_failed')) throw new ImportError('bad_result', { retryable: true, detail });
     if (response.status >= 500) throw new ImportError('llm_error', { retryable: true, detail });
