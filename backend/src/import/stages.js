@@ -89,8 +89,15 @@ const UNRELATED_RULE = `Set "status" to "unrelated" when the pictures are not al
 
 const COVER_RULE = (count) => `For "one", also set "cover" to the number (1 to ${count}) of the picture to show with the recipe: the one that best shows the finished dish. If none of them shows the dish, choose 1.`;
 
-const photoInstructions = (count) =>
-  count === 1 ? PHOTO_INSTRUCTIONS : `${PHOTOS_INTRO(count)}\n\n${RULES}\n\n${UNRELATED_RULE}\n\n${AUTHOR_RULE}\n\n${COVER_RULE(count)}`;
+// Google blocks an answer that would copy published text ("recitation"), checking the answer,
+// not the picture, and nothing turns that off. A photo of a cookbook page or a screenshot of a
+// recipe site is then asked again with the steps in the model's own words, which copy less.
+const OWN_WORDS_RULE = `Copy the ingredients as written. Write each step in your own words, short and clear, keeping every quantity, temperature and time: never copy whole sentences from the pictures. This overrides writing the steps faithfully.`;
+
+const photoInstructions = (count, ownWords = false) => {
+  const base = count === 1 ? PHOTO_INSTRUCTIONS : `${PHOTOS_INTRO(count)}\n\n${RULES}\n\n${UNRELATED_RULE}\n\n${AUTHOR_RULE}\n\n${COVER_RULE(count)}`;
+  return ownWords ? `${base}\n\n${OWN_WORDS_RULE}` : base;
+};
 
 function photosSchema(count) {
   if (count === 1) return ANSWER_WITH_AUTHOR_SCHEMA;
@@ -204,15 +211,6 @@ function readRecipe(job, output) {
   return { language: output.language, en: readLanguage(output.en), he: readLanguage(output.he), ...readNutritionAnswer(output), author, ...cover };
 }
 
-function ask(job, deps, text, video) {
-  const prompt = buildPrompt(job, text ?? {}, video !== null);
-  // Only a request with no video can reach the fallback model (models.js).
-  const fallbackPrompt = video === null ? buildPrompt(job, shortenedText(text ?? {}), false) : undefined;
-  return callChosenModel(job, deps, { prompt, fallbackPrompt, schema: answerSchema(job), videoUrl: video?.videoUrl ?? null, videoType: video?.videoType });
-}
-
-// The photos are the whole request: our instructions and the pictures, nothing from a stranger.
-function askAboutPhotos(job, deps, photos, ownWords = false) {
 // The text-only fallback model's free plan refuses a request over 8,000 tokens a minute, and
 // a 20,000-character Hebrew page came to 9,649 (seen 2026-11-23). This much text fits with
 // room for the instructions; a page starts with its schema.org recipe when it has one.
@@ -225,8 +223,17 @@ function shortenedText({ description = null, subtitles = null }) {
   return { description: cutDescription, subtitles: room > 0 ? (subtitles?.slice(0, room) ?? null) : null };
 }
 
+function ask(job, deps, text, video) {
+  const prompt = buildPrompt(job, text ?? {}, video !== null);
+  // Only a request with no video can reach the fallback model (models.js).
+  const fallbackPrompt = video === null ? buildPrompt(job, shortenedText(text ?? {}), false) : undefined;
+  return callChosenModel(job, deps, { prompt, fallbackPrompt, schema: answerSchema(job), videoUrl: video?.videoUrl ?? null, videoType: video?.videoType });
+}
+
+// The photos are the whole request: our instructions and the pictures, nothing from a stranger.
+function askAboutPhotos(job, deps, photos, ownWords = false) {
   return callChosenModel(job, deps, {
-    prompt: photoInstructions(photos.length),
+    prompt: photoInstructions(photos.length, ownWords),
     schema: photosSchema(photos.length),
     images: photos.map(({ uri, mimeType }) => ({ uri, mimeType })),
   });
@@ -234,13 +241,25 @@ function shortenedText({ description = null, subtitles = null }) {
 
 const removeFiles = ({ env, files }, list) => Promise.all(list.map((file) => files.remove({ env, file })));
 
+// Asks about the photos, and once more with the steps in the model's own words when Google
+// won't copy their text (OWN_WORDS_RULE). A second refusal is thrown like the first.
+async function askAboutPhotosOrRephrase(job, deps, photos) {
+  try {
+    return await askAboutPhotos(job, deps, photos);
+  } catch (error) {
+    if (!(error instanceof RecitationError)) throw error;
+    console.log(`Import ${job.id}: Google won't copy the photo's text, asking for the steps in the model's own words`);
+    return askAboutPhotos(job, deps, photos, true);
+  }
+}
+
 // The pictures can't be had again, so photos Gemini won't read, or no longer has, end the
 // import for good; the files are deleted in case they are still there.
 async function readPhotos(job, deps, photos) {
   const { env, files } = deps;
   try {
     for (const photo of photos) await files.waitUntilReady({ env, file: photo });
-    return await askAboutPhotos(job, deps, photos);
+    return await askAboutPhotosOrRephrase(job, deps, photos);
   } catch (error) {
     if (error instanceof FileGoneError) throw new ImportError('photo_expired');
     if (!(error instanceof VideoRefusedError)) throw error;
