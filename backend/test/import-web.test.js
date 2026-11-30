@@ -110,6 +110,19 @@ describe('reading a web page', () => {
     expect(structuredRecipe(`<script type="application/ld+json">${JSON.stringify(ld)}</script>`).author).toBe(name);
   });
 
+  // Seen on maariv.co.il: the page fills its ingredient list in the browser, so only the
+  // article's schema.org block holds the whole recipe.
+  it('puts an article’s schema.org text first when the page has no recipe block', async () => {
+    const body = 'מצרכים: 2 ביצים, 80 גרם קמח. אופן ההכנה: 1. נערבב הכול. 2. נאפה 25 דקות.';
+    const ld = [{ '@type': 'WebSite', name: 'Maariv' }, { '@type': 'NewsArticle', headline: 'בראוניז', author: { name: 'A reporter' }, articleBody: body }];
+    const html = `<html><head><script type="application/ld+json">${JSON.stringify(ld)}</script></head>
+      <body><article><h3>מצרכים:</h3><template></template><h3>אופן ההכנה:</h3><p>1. נערבב הכול.</p></article></body></html>`;
+    stubSite({ [PAGE_URL]: page(html) });
+    const post = await web.fetchPost(PAGE_URL);
+    expect(post.text.startsWith(`${body}\n\nThe whole page:\n`)).toBe(true);
+    expect(post.author).toBeNull();
+  });
+
   it('ignores a schema.org recipe with no steps', () => {
     const ld = { '@type': 'Recipe', name: 'Cake', recipeIngredient: ['flour'] };
     expect(structuredRecipe(`<script type="application/ld+json">${JSON.stringify(ld)}</script>`)).toBeNull();

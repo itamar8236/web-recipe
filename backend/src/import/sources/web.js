@@ -220,6 +220,35 @@ export function structuredRecipe(html) {
   return null;
 }
 
+function findArticleBody(node) {
+  if (!node || typeof node !== 'object') return null;
+  if (!Array.isArray(node) && typeof node.articleBody === 'string' && node.articleBody.trim()) return node.articleBody;
+  for (const value of Object.values(node)) {
+    const found = findArticleBody(value);
+    if (found) return found;
+  }
+  return null;
+}
+
+// A news or blog article's schema.org block (an Article, NewsArticle, BlogPosting...) may
+// hold its whole text, the recipe included, where the page itself fills a part in the
+// browser: maariv.co.il leaves its ingredient list out of the page. Only for a page with no
+// recipe block. Its author is the article's writer, not necessarily the recipe's, so it is
+// not taken. Returns { text, author: null } or null.
+export function structuredArticle(html) {
+  const blocks = html.matchAll(/<script[^>]*type=["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi);
+  for (const [, block] of blocks) {
+    let body;
+    try {
+      body = findArticleBody(JSON.parse(block));
+    } catch {
+      continue;
+    }
+    if (body) return { text: plain(body), author: null };
+  }
+  return null;
+}
+
 function pageTitle(html, url) {
   const head = html.slice(0, 300000);
   const og = /<meta[^>]+property=["']og:title["'][^>]*content=["']([^"']*)["']/i.exec(head)?.[1];
@@ -234,7 +263,7 @@ async function fetchPost(sourceId) {
   if (isBlocked) return { sourceId, sourceUrl: sourceId, title: url.hostname, text: '', transcript: '', video: null, pageUrl: url.href };
   // The structured block comes first because it is the cleanest, but the page goes too:
   // sites often leave a part out of it, such as a topping's ingredients.
-  const structured = isHtml ? structuredRecipe(html) : null;
+  const structured = isHtml ? (structuredRecipe(html) ?? structuredArticle(html)) : null;
   const body = isHtml ? pageText(html) : html;
   const text = structured ? `${structured.text}\n\nThe whole page:\n${body}` : body;
   return {
