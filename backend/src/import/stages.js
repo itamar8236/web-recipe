@@ -206,11 +206,25 @@ function readRecipe(job, output) {
 
 function ask(job, deps, text, video) {
   const prompt = buildPrompt(job, text ?? {}, video !== null);
-  return callChosenModel(job, deps, { prompt, schema: answerSchema(job), videoUrl: video?.videoUrl ?? null, videoType: video?.videoType });
+  // Only a request with no video can reach the fallback model (models.js).
+  const fallbackPrompt = video === null ? buildPrompt(job, shortenedText(text ?? {}), false) : undefined;
+  return callChosenModel(job, deps, { prompt, fallbackPrompt, schema: answerSchema(job), videoUrl: video?.videoUrl ?? null, videoType: video?.videoType });
 }
 
 // The photos are the whole request: our instructions and the pictures, nothing from a stranger.
-function askAboutPhotos(job, deps, photos) {
+function askAboutPhotos(job, deps, photos, ownWords = false) {
+// The text-only fallback model's free plan refuses a request over 8,000 tokens a minute, and
+// a 20,000-character Hebrew page came to 9,649 (seen 2026-11-23). This much text fits with
+// room for the instructions; a page starts with its schema.org recipe when it has one.
+const FALLBACK_TEXT_LENGTH = 10000;
+
+// The description first, then what room is left for the subtitles.
+function shortenedText({ description = null, subtitles = null }) {
+  const cutDescription = description?.slice(0, FALLBACK_TEXT_LENGTH) ?? null;
+  const room = FALLBACK_TEXT_LENGTH - (cutDescription?.length ?? 0);
+  return { description: cutDescription, subtitles: room > 0 ? (subtitles?.slice(0, room) ?? null) : null };
+}
+
   return callChosenModel(job, deps, {
     prompt: photoInstructions(photos.length),
     schema: photosSchema(photos.length),

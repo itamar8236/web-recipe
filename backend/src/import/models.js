@@ -228,12 +228,14 @@ async function callBest(job, deps, request) {
 
 // The fallback model, from another provider, for when every model in a list is busy or
 // out. It reads text only, so a request with a video, a photo or a page to open never reaches it, and it is off until
-// its key is set (GROQ_API_KEY). Returns null when it can't answer either.
+// its key is set (GROQ_API_KEY). It gets the request's `fallbackPrompt` when there is one: the
+// same prompt with less of the page, to fit its small limit (stages.js). Returns null when it can't answer either.
 async function callFallback({ env, fallbackLlm = callFallbackModel }, request) {
   const model = env.LLM_FALLBACK_MODEL;
   if (!model || !env.GROQ_API_KEY || request.videoUrl || request.images?.length || request.pageUrl) return null;
+  const { fallbackPrompt, ...rest } = request;
   try {
-    const fallback = await callUnlessOut({ env, llm: fallbackLlm, model, request });
+    const fallback = await callUnlessOut({ env, llm: fallbackLlm, model, request: { ...rest, prompt: fallbackPrompt ?? rest.prompt } });
     return fallback.out ? null : { output: fallback.output, model };
   } catch (error) {
     if (error instanceof ModelBusyError) return null;

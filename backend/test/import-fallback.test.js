@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { callFallbackModel } from '../src/import/groq.js';
 import { ModelBusyError, ModelUnusableError, QuotaError } from '../src/import/llm.js';
 import { callChosenModel, quotaDay } from '../src/import/models.js';
+import { runStage, STAGES } from '../src/import/stages.js';
 import { handleTranslate } from '../src/translate.js';
 import { insertImport, insertUser } from './helpers.js';
 
@@ -137,6 +138,30 @@ describe('the fallback model in the model policy', () => {
     const { ImportError } = await import('../src/import/errors.js');
     const fallbackLlm = answering(new ImportError('bad_result', { retryable: true }));
     await expect(ask(await newJob(), { env: withKey, llm: answering(busy()), fallbackLlm })).rejects.toMatchObject({ code: 'bad_result' });
+  });
+});
+
+// Groq's free plan refuses a request over 8,000 tokens a minute (413), and a long Hebrew
+// page ran to 9,649 (seen 2026-11-23), so the fallback could never read one.
+describe('a long web page on the fallback model', () => {
+  it('gets the page text cut to fit, while Gemini gets all of it', async () => {
+    const text = 'מתכון ארוך עם הרבה סיפורים לפני המצרכים. '.repeat(480).slice(0, 20000).trim();
+    const row = await insertImport(await insertUser(), {
+      platform: 'web',
+      source_id: 'https://recipes.example.co.il/tart/',
+      source_url: 'https://recipes.example.co.il/tart/',
+      quota_day: today(),
+      stage: 'extract',
+      state: JSON.stringify({ meta: { text, transcript: '', video: null }, done: ['meta', 'video'], version: 2 }),
+    });
+    const llm = answering(busy());
+    const fallbackLlm = answering(ANSWER);
+    await runStage(withKey, row.id, row.attempt, STAGES.find((s) => s.name === 'extract'), { llm, fallbackLlm }).catch(() => {});
+    expect(llm.mock.calls[0][0].prompt).toContain(text);
+    const { prompt } = fallbackLlm.mock.calls[0][0];
+    expect(prompt).toContain(text.slice(0, 1000));
+    expect(prompt).toContain('</description>');
+    expect(prompt.length).toBeLessThan(13000);
   });
 });
 
