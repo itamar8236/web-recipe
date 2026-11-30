@@ -52,8 +52,8 @@ async function dataRequest(path, method, body, extraHeaders) {
   }
 }
 
-// The logged-in user ({ id, username, is_admin, defaultPublic, copyTags, pending }), or null
-// when nobody is logged in. `pending` means the admin hasn't approved the sign-up yet, and
+// The logged-in user ({ id, username, is_admin, defaultPublic, copyTags, hebrewDefault,
+// pending }), or null when nobody is logged in. `pending` means the admin hasn't approved the sign-up yet, and
 // nothing else works until then.
 export async function getMe() {
   try {
@@ -73,7 +73,8 @@ export async function register(username, password) {
 }
 
 // Changes the logged-in user's username, password and/or defaults (`defaultPublic`: new
-// recipes start public; `copyTags`: saving someone else's recipe copies its tags too);
+// recipes start public; `copyTags`: saving someone else's recipe copies its tags too;
+// `hebrewDefault`: the app opens in Hebrew, else English);
 // `changes` holds only what changes. Returns the updated user.
 export async function updateAccount(changes) {
   return (await dataRequest('/api/auth/me', 'PUT', changes)).user;

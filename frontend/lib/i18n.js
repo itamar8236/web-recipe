@@ -276,6 +276,8 @@ export const strings = {
     defaultPublicLabel: 'New recipes are public',
     defaultPublicHint: 'Other users can see and copy a public recipe. You can change each recipe when you edit it.',
     copyTagsLabel: "Copy the tags too when I save someone else's recipe",
+    hebrewDefaultLabel: 'The app opens in Hebrew',
+    hebrewDefaultHint: 'If off, it opens in English. The button at the top still switches anytime.',
   },
   he: {
     appName: 'המתכונים שלי',
@@ -552,6 +554,8 @@ export const strings = {
     defaultPublicLabel: 'מתכונים חדשים הם ציבוריים',
     defaultPublicHint: 'משתמשים אחרים יכולים לראות ולהעתיק מתכון ציבורי. אפשר לשנות כל מתכון בעריכה שלו.',
     copyTagsLabel: 'להעתיק גם את התגיות בשמירת מתכון של מישהו אחר',
+    hebrewDefaultLabel: 'האפליקציה נפתחת בעברית',
+    hebrewDefaultHint: 'אם לא מסומן, היא נפתחת באנגלית. הכפתור למעלה עדיין מחליף שפה בכל רגע.',
   },
 };
 

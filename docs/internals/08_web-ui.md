@@ -147,8 +147,10 @@ installable. The service worker caches no pages; it only receives shares. Needs 
 
 ## English and Hebrew
 
-- The app **always opens in Hebrew**; the choice is not remembered. The header's toggle
-  switches the UI and the recipe text shown, and is disabled on the edit page until Save or
+- The app **opens in Hebrew**, or in English for a user whose "My account" default says so,
+  applied when the app learns who is logged in (and at once when they change it, except on
+  the edit page). Guests always get Hebrew. The header's toggle switches the UI and the
+  recipe text shown, is not remembered, and is disabled on the edit page until Save or
   Cancel.
 - Hebrew sets `<html lang="he" dir="rtl">`, and a swipe's direction is mirrored.
 - A recipe with one language empty shows the other with a "not written yet" note.

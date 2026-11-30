@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { useAuth } from './Auth';
 import { useLanguage } from './Language';
 import ConfirmDialog from './ConfirmDialog';
@@ -9,8 +10,8 @@ import ImpersonateSection from './ImpersonateSection';
 import { errorMessage } from '@/lib/i18n';
 import styles from './AccountDialog.module.css';
 
-// "My account": change the username, the password and the user's two defaults (new recipes
-// public or private; copy the tags with someone else's recipe), confirmed with an "are you
+// "My account": change the username, the password and the user's three defaults (new recipes
+// public or private; copy the tags with someone else's recipe; open in Hebrew), confirmed with an "are you
 // sure?" box. The old password isn't asked for (the owner's choice: the session already proves
 // who this is). The admin also gets "Log in as another user" here; everyone else gets
 // "Delete my account".
@@ -22,6 +23,8 @@ export default function AccountDialog({ onClose }) {
   const [password, setPassword] = useState('');
   const [defaultPublic, setDefaultPublic] = useState(user.defaultPublic);
   const [copyTags, setCopyTags] = useState(user.copyTags);
+  const [hebrewDefault, setHebrewDefault] = useState(user.hebrewDefault);
+  const onEditPage = usePathname().startsWith('/recipe/edit');
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -37,6 +40,7 @@ export default function AccountDialog({ onClose }) {
     if (password) result.password = password;
     if (defaultPublic !== user.defaultPublic) result.defaultPublic = defaultPublic;
     if (copyTags !== user.copyTags) result.copyTags = copyTags;
+    if (hebrewDefault !== user.hebrewDefault) result.hebrewDefault = hebrewDefault;
     return result;
   }
 
@@ -51,7 +55,7 @@ export default function AccountDialog({ onClose }) {
     setConfirming(false);
     setBusy(true);
     try {
-      await updateAccount(changes());
+      await updateAccount(changes(), { keepLanguage: onEditPage });
       onClose();
     } catch (err) {
       setError(errorMessage(t, err));
@@ -116,6 +120,13 @@ export default function AccountDialog({ onClose }) {
           <label className={styles.check}>
             <input type="checkbox" checked={copyTags} onChange={(e) => setCopyTags(e.target.checked)} />
             <span>{t.copyTagsLabel}</span>
+          </label>
+          <label className={styles.check}>
+            <input type="checkbox" checked={hebrewDefault} onChange={(e) => setHebrewDefault(e.target.checked)} />
+            <span>
+              {t.hebrewDefaultLabel}
+              <span className={`hint ${styles.checkHint}`}>{t.hebrewDefaultHint}</span>
+            </span>
           </label>
         </fieldset>
 

@@ -6,7 +6,8 @@ import { strings } from '@/lib/i18n';
 const LanguageContext = createContext(null);
 
 export function LanguageProvider({ children }) {
-  // Always open in Hebrew: the choice is not remembered between visits.
+  // Open in Hebrew until the logged-in user's own default is known (Auth sets it); the
+  // header's toggle is not remembered between visits.
   const [lang, setLang] = useState('he');
 
   useEffect(() => {

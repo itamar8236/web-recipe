@@ -19,7 +19,7 @@ const MAX_PASSWORD = 200;
 const usernameValid = (username) => username.length >= 1 && username.length <= 50;
 const passwordValid = (password) => password.length >= MIN_PASSWORD && password.length <= MAX_PASSWORD;
 
-// defaultPublic and copyTags are the user's own defaults (see schema.sql). pending says the
+// defaultPublic, copyTags and hebrewDefault are the user's own defaults (see schema.sql). pending says the
 // admin hasn't approved this sign-up yet.
 function publicUser(user) {
   return {
@@ -28,11 +28,12 @@ function publicUser(user) {
     is_admin: user.is_admin === 1,
     defaultPublic: user.default_public === 1,
     copyTags: user.copy_tags === 1,
+    hebrewDefault: user.hebrew_default === 1,
     pending: user.approved === 0,
   };
 }
 
-const USER_COLUMNS = 'id, username, is_admin, default_public, copy_tags, approved';
+const USER_COLUMNS = 'id, username, is_admin, default_public, copy_tags, hebrew_default, approved';
 
 // Reads { username, password } from the body. Returns null if it isn't a JSON object of
 // strings (readJson also refuses a body another site's plain HTML form could send, so no
@@ -99,11 +100,11 @@ async function register(request, env) {
 async function updateMe(request, env, user) {
   const body = await readJson(request);
   if (!body) return fail(400, 'invalid_request');
-  const { username, password, defaultPublic, copyTags } = body;
-  if ([username, password, defaultPublic, copyTags].every((value) => value === undefined)) {
+  const { username, password, defaultPublic, copyTags, hebrewDefault } = body;
+  if ([username, password, defaultPublic, copyTags, hebrewDefault].every((value) => value === undefined)) {
     return fail(400, 'invalid_request');
   }
-  for (const flag of [defaultPublic, copyTags]) {
+  for (const flag of [defaultPublic, copyTags, hebrewDefault]) {
     if (flag !== undefined && typeof flag !== 'boolean') return fail(400, 'invalid_request');
   }
   const flagValue = (flag) => (flag === undefined ? null : Number(flag));
@@ -117,7 +118,8 @@ async function updateMe(request, env, user) {
   try {
     row = await env.DB.prepare(
       `UPDATE users SET username = COALESCE(?, username), password_hash = COALESCE(?, password_hash),
-              default_public = COALESCE(?, default_public), copy_tags = COALESCE(?, copy_tags)
+              default_public = COALESCE(?, default_public), copy_tags = COALESCE(?, copy_tags),
+              hebrew_default = COALESCE(?, hebrew_default)
         WHERE id = ? RETURNING ${USER_COLUMNS}`,
     )
       .bind(
@@ -125,6 +127,7 @@ async function updateMe(request, env, user) {
         password === undefined ? null : await hashPassword(password),
         flagValue(defaultPublic),
         flagValue(copyTags),
+        flagValue(hebrewDefault),
         user.id,
       )
       .first();

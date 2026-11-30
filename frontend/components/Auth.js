@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from 'react';
 import * as api from '@/lib/api';
+import { useLanguage } from './Language';
 
 // status: 'loading' (asking the backend), 'error' (the backend couldn't say; `error`
 // holds why), 'anonymous' (show the login screen), 'guest' (full app, nothing saved), or
@@ -11,16 +12,23 @@ const AuthContext = createContext(null);
 
 const loggedIn = (user) => ({ status: user.pending ? 'pending' : 'user', user });
 
+// A user's own default language (from "My account") replaces the Hebrew the app opens in,
+// whenever the app learns who logged in. After that, the header's toggle rules.
+const defaultLanguage = (user) => (user.hebrewDefault ? 'he' : 'en');
+
 export function AuthProvider({ children }) {
   const [auth, setAuth] = useState({ status: 'loading', user: null });
   // Bumped by "Try again" to ask the backend once more.
   const [check, setCheck] = useState(0);
+  const { setLang } = useLanguage();
 
   useEffect(() => {
     let cancelled = false;
     api.getMe().then(
       (user) => {
-        if (!cancelled) setAuth(user ? loggedIn(user) : { status: 'anonymous', user: null });
+        if (cancelled) return;
+        if (user) setLang(defaultLanguage(user));
+        setAuth(user ? loggedIn(user) : { status: 'anonymous', user: null });
       },
       // getMe answers null when nobody is logged in, so this is the network or the server
       // failing. The user may well be logged in, so they aren't sent to the login screen.
@@ -31,7 +39,7 @@ export function AuthProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [check]);
+  }, [check, setLang]);
 
   useEffect(() => {
     // A data request that finds the session gone (e.g. the session was removed on the
@@ -50,10 +58,14 @@ export function AuthProvider({ children }) {
   const value = {
     ...auth,
     async logIn(username, password) {
-      switchTo(loggedIn(await api.login(username, password)));
+      const user = await api.login(username, password);
+      setLang(defaultLanguage(user));
+      switchTo(loggedIn(user));
     },
     async signUp(username, password) {
-      switchTo(loggedIn(await api.register(username, password)));
+      const user = await api.register(username, password);
+      setLang(defaultLanguage(user));
+      switchTo(loggedIn(user));
     },
     // Throws when the backend can't be reached: the user stays logged in, and the caller
     // says so, so nobody leaves a device thinking they logged out.
@@ -72,8 +84,11 @@ export function AuthProvider({ children }) {
       setAuth({ status: 'loading', user: null });
       setCheck((n) => n + 1);
     },
-    async updateAccount(changes) {
+    // Changing the default language also switches to it now, unless `keepLanguage` (the
+    // edit page, where the language stays fixed until Save or Cancel).
+    async updateAccount(changes, { keepLanguage = false } = {}) {
       const user = await api.updateAccount(changes);
+      if ('hebrewDefault' in changes && !keepLanguage) setLang(defaultLanguage(user));
       setAuth({ status: 'user', user });
     },
     continueAsGuest() {
