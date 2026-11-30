@@ -123,6 +123,15 @@ describe('reading a web page', () => {
     expect(post.author).toBeNull();
   });
 
+  it('sends only the page when it already holds its article’s text, as most blogs do', async () => {
+    const ld = { '@type': 'BlogPosting', headline: 'Edamame salad', articleBody: `Edamame salad. ${RECIPE_TEXT}` };
+    const html = recipePage().replace('</head>', `<script type="application/ld+json">${JSON.stringify(ld)}</script></head>`);
+    stubSite({ [PAGE_URL]: page(html) });
+    const post = await web.fetchPost(PAGE_URL);
+    expect(post.text).not.toContain('The whole page');
+    expect(post.text.match(/1 bag edamame/g)).toHaveLength(1);
+  });
+
   it('ignores a schema.org recipe with no steps', () => {
     const ld = { '@type': 'Recipe', name: 'Cake', recipeIngredient: ['flour'] };
     expect(structuredRecipe(`<script type="application/ld+json">${JSON.stringify(ld)}</script>`)).toBeNull();

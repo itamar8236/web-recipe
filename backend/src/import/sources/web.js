@@ -230,12 +230,23 @@ function findArticleBody(node) {
   return null;
 }
 
+const wordsOf = (text) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+
+// Whether the page text lacks part of the article: more than a few of its words are nowhere
+// on the page (maariv.co.il's ingredients, 15% of its article's words). Most blogs' pages
+// hold their whole article, which then isn't sent twice.
+function pageLacksArticle(pageText, article) {
+  const pageWords = wordsOf(pageText);
+  const articleWords = [...wordsOf(article)];
+  return articleWords.filter((word) => !pageWords.has(word)).length > articleWords.length * 0.05;
+}
+
 // A news or blog article's schema.org block (an Article, NewsArticle, BlogPosting...) may
 // hold its whole text, the recipe included, where the page itself fills a part in the
 // browser: maariv.co.il leaves its ingredient list out of the page. Only for a page with no
-// recipe block. Its author is the article's writer, not necessarily the recipe's, so it is
-// not taken. Returns { text, author: null } or null.
-export function structuredArticle(html) {
+// recipe block, and only when the page text lacks part of it. Its author is the article's
+// writer, not necessarily the recipe's, so it is not taken. Returns { text, author: null } or null.
+export function structuredArticle(html, pageText) {
   const blocks = html.matchAll(/<script[^>]*type=["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi);
   for (const [, block] of blocks) {
     let body;
@@ -244,7 +255,9 @@ export function structuredArticle(html) {
     } catch {
       continue;
     }
-    if (body) return { text: plain(body), author: null };
+    if (!body) continue;
+    const text = plain(body);
+    return pageLacksArticle(pageText, text) ? { text, author: null } : null;
   }
   return null;
 }
@@ -263,8 +276,8 @@ async function fetchPost(sourceId) {
   if (isBlocked) return { sourceId, sourceUrl: sourceId, title: url.hostname, text: '', transcript: '', video: null, pageUrl: url.href };
   // The structured block comes first because it is the cleanest, but the page goes too:
   // sites often leave a part out of it, such as a topping's ingredients.
-  const structured = isHtml ? (structuredRecipe(html) ?? structuredArticle(html)) : null;
   const body = isHtml ? pageText(html) : html;
+  const structured = isHtml ? (structuredRecipe(html) ?? structuredArticle(html, body)) : null;
   const text = structured ? `${structured.text}\n\nThe whole page:\n${body}` : body;
   return {
     sourceId,

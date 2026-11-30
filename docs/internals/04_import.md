@@ -68,9 +68,10 @@ so the pasted link itself is fetched, and that is guarded:
   dropped, one block per line, capped in length. A schema.org `Recipe` block (JSON-LD) goes
   first when it has ingredients and steps, followed by the page text anyway, since such
   blocks often leave a part out (a topping's ingredients). With no `Recipe` block, an
-  article block's `articleBody` goes first instead: news sites (maariv.co.il) fill parts of
-  the recipe in the browser, so only that block holds all of it. Its author is the
-  article's writer, so it is not taken.
+  article block's `articleBody` goes first instead, but only when the page text lacks part
+  of it: news sites (maariv.co.il) fill parts of the recipe in the browser, so only that
+  block holds all of it, while most blogs' pages already hold their whole article and are
+  sent once. Its author is the article's writer, so it is not taken.
 - The prompt says menus, ads, comments and other recipes' titles are not the recipe. No
   recipe → `no_recipe`, several → `multiple_recipes`, too little text → `no_recipe` with no
   model call.
