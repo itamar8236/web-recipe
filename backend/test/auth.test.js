@@ -214,6 +214,16 @@ describe('edit my account', () => {
     expect((await login('dana2', 'new-pass')).status).toBe(200);
   });
 
+  it('starts in Hebrew and switches the default language to English', async () => {
+    const cookie = cookiesFrom(await register('dana', 'password123'));
+    expect((await (await call('/api/auth/me', { cookie })).json()).user.hebrewDefault).toBe(true);
+
+    const changed = await updateMe({ hebrewDefault: false }, cookie);
+    expect((await changed.json()).user).toMatchObject({ hebrewDefault: false, defaultPublic: true, copyTags: true });
+    expect((await (await login('dana', 'password123')).json()).user.hebrewDefault).toBe(false);
+    expect((await updateMe({ hebrewDefault: 'he' }, cookie)).status).toBe(400);
+  });
+
   it('rejects bad input and a taken username', async () => {
     await register('noa');
     const cookie = cookiesFrom(await register('dana'));

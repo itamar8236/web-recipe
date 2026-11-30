@@ -40,7 +40,8 @@
 -- be raised later and old hashes still verify.
 -- default_public and copy_tags are the user's own defaults, changed in "My account":
 -- whether a recipe they add starts public (others can browse and copy it) or private, and
--- whether copying someone else's recipe also copies its tags. Both start as yes.
+-- whether copying someone else's recipe also copies its tags. hebrew_default is whether the
+-- app opens in Hebrew for them (else English) once they're logged in. All start as yes.
 -- approved is 0 for someone who signed up and is waiting for the admin: they can log in,
 -- but every endpoint except /api/auth/me and logout refuses them until the admin approves
 -- (or removes the row). Sign-up always writes 0 itself; the DEFAULT of 1 is for rows made
@@ -54,6 +55,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT    NOT NULL CHECK (password_hash LIKE 'pbkdf2-sha256$%$%$%'),
   default_public INTEGER NOT NULL DEFAULT 1 CHECK (default_public IN (0, 1)),
   copy_tags     INTEGER NOT NULL DEFAULT 1 CHECK (copy_tags IN (0, 1)),
+  hebrew_default INTEGER NOT NULL DEFAULT 1 CHECK (hebrew_default IN (0, 1)),
   approved      INTEGER NOT NULL DEFAULT 1 CHECK (approved IN (0, 1)),
   created_at    INTEGER NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000 AS INTEGER))
 );
