@@ -81,3 +81,14 @@ export async function endSession(request, env) {
   }
   return [cookie(request, 'session', '', 0)];
 }
+
+// Logs out every other device of `userId`, keeping this device's row. Rows are matched by
+// who logged in (user_id), so while the admin acts as a user this logs out that user's own
+// devices, never the admin's. Returns how many were logged out.
+export async function endOtherSessions(request, env, userId) {
+  const token = readCookies(request).session;
+  const result = await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?')
+    .bind(userId, await sha256Hex(token))
+    .run();
+  return result.meta.changes;
+}

@@ -54,10 +54,16 @@ What each screen shows is in its component; these are the decisions behind them.
   not a model: instant, free and the same every time, and a wrong line is easy to spot.
   Only lines with an amount change ("salt to taste" stays); the steps keep the recipe's own
   amounts. An amount only in words it can't rewrite ("מיץ מלימון אחד") gets "(×2)" added.
-  "Show the amounts in each step" is a quiet toggle under the steps, off on every visit and
-  offered only when some step names an ingredient. It lists under each step the ingredient
-  lines whose names appear in it, as multiplied above, while the step's own text stays as
-  written. Also code (`lib/stepIngredients.js`): words are matched without Hebrew prefixes
+  "Cooking mode" is one big button under the instructions, for everyone including guests,
+  off on every visit and never saved; leaving the page ends it. While on, the screen stays on
+  (`lib/wakeLock.js`, asked again each time the page comes back into view, since the browser
+  drops the lock when it is hidden; where the browser lacks it or refuses, the screen sleeps
+  as usual and the rest still works), each ingredient and step is a button that crosses it
+  off, and each step shows its ingredients. Crossed-off lines are kept by their place in the
+  list while on the page, so turning cooking mode off and on again by mistake loses nothing.
+  The ingredients in each step used to be their own toggle; they were folded into cooking
+  mode, the one time they are needed. They are the ingredient lines whose names appear in
+  the step, as multiplied above, while the step's own text stays as written. Also code (`lib/stepIngredients.js`): words are matched without Hebrew prefixes
   (ו, ה, ב, ל, מ, כ) and plural or feminine endings, and when one line's match is part of
   another's ("milk" in "coconut milk"), only the longer one shows. A line with no amount
   whose every word the step already says ("מלח" in "הקמח והמלח") isn't shown, since it would
@@ -75,7 +81,8 @@ What each screen shows is in its component; these are the decisions behind them.
   new one twice (the owner's choice); it asks before saving. The admin also sees "Log in as
   another user" ([Login → Admin](./03_auth.md#admin-login-as-a-user)); everyone else sees
   "Delete my account" at the very bottom ([Login → Deleting](./03_auth.md#deleting-an-account)).
-  Above it, for everyone, a quiet "Download all my recipes" ([Saving as a file](#saving-recipes-as-a-file)).
+  Above it, for everyone, a quiet "Download all my recipes" ([Saving as a file](#saving-recipes-as-a-file)),
+  under "Log out all other devices".
 - **Recently deleted** is a popup from a quiet button at the end of Home, shown only while
   there is something to restore. A guest has no bin: their delete is final, and the
   confirmation says so.
@@ -191,6 +198,8 @@ installable. The service worker caches no pages; it only receives shares. Needs 
   the user to tap Back.
 - `ConfirmDialog` asks for focus on Cancel with `autoFocus`, but `showModal()` then moves it to
   the first button, the confirm one, so Enter confirms.
+- Escape in a `ConfirmDialog` opened inside another dialog ("My account") closes the outer
+  one too: React passes the inner dialog's `cancel` event up to the outer one's `onCancel`.
 - **Prefetch 404s in Windows builds**: the console shows 404s for files like
   `recipe/__next.recipe.__PAGE__.txt`. Next's export names them with `path.relative()`, which
   uses `\` on Windows, so they land in subfolders the browser never asks for. Navigation still
@@ -215,6 +224,10 @@ installable. The service worker caches no pages; it only receives shares. Needs 
     ("250ml measuring cup"); percents, temperatures, times and sizes after the first amount
     (cm, inch) are kept.
   - A Hebrew number word becomes digits ("שתי כוסות" ×2 → "4 כוסות").
+- Crossed-off lines are kept by their place in the list, so switching the language, or an AI
+  tool that changes the number of lines, can leave a different line crossed off.
+- The screen stays on only where the browser has the Screen Wake Lock API, over HTTPS
+  (Safari from iOS 16.4; not in some in-app browsers); elsewhere it sleeps as usual.
 - The amounts in the steps go by shared words, so they can miss or add a line: a step that
   says "the dough" or "the dry ingredients" names none; "the oil" shows both "olive oil" and
   "canola oil"; an ingredient used twice (half now, half later) shows its full amount in both

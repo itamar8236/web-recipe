@@ -35,9 +35,10 @@ All of this is built, except what says *may come later*; the linked sections hav
   without opening the edit form.
 - **Multiply the amounts**: a small button under a recipe's ingredients shows them at ½× to
   3×, on screen only, by code, not AI, and never saves (`docs/internals/08_web-ui.md`).
-- **Amounts in the steps**: a toggle under the steps, off by default, shows under each step
-  the ingredient lines it names, with their (multiplied) amounts; code, not AI
-  (`docs/internals/08_web-ui.md`).
+- **Cooking mode**: one button on a recipe's page, for guests too: the screen stays on,
+  a tap crosses off an ingredient or a step, and each step shows the ingredient lines it
+  names with their (multiplied) amounts; code, not AI, never saved, and it ends when the
+  page is left (`docs/internals/08_web-ui.md`).
 - **Deleting** moves a recipe to **Recently deleted**, where its owner can restore it
   for 30 days. A guest's delete is final.
 - **Import from a link**: YouTube, Facebook (videos and reels), Instagram (reels, and
