@@ -74,8 +74,8 @@ What each screen shows is in its component; these are the decisions behind them.
 - **My account** is a popup from the name in the header. No old password and no typing the
   new one twice (the owner's choice); it asks before saving. The admin also sees "Log in as
   another user" ([Login → Admin](./03_auth.md#admin-login-as-a-user)); everyone else sees
-  "Delete my account" ([Login → Deleting](./03_auth.md#deleting-an-account)). At the bottom,
-  for everyone, a quiet "Download all my recipes" ([Saving as a file](#saving-recipes-as-a-file)).
+  "Delete my account" at the very bottom ([Login → Deleting](./03_auth.md#deleting-an-account)).
+  Above it, for everyone, a quiet "Download all my recipes" ([Saving as a file](#saving-recipes-as-a-file)).
 - **Recently deleted** is a popup from a quiet button at the end of Home, shown only while
   there is something to restore. A guest has no bin: their delete is final, and the
   confirmation says so.
@@ -109,8 +109,8 @@ For keeping recipes outside the app (a backup, someone with no app, printing): o
 file** that opens in any phone's or computer's browser, built in the browser by
 `lib/exportFile.js` from data the app already loads, with **no endpoint of its own**. Rarely
 used, so it stays off the main screens: one recipe from a quiet "Save as a file" under the
-Share choices, all of them from the bottom of "My account" (sorted by name, with a table of
-contents).
+Share choices, all of them from near the bottom of "My account", above "Delete my account"
+(sorted by name, with a table of contents).
 
 - Self-contained, so it opens offline and years later: inline CSS, pictures as data URIs,
   no script. Each language's text carries its own `lang`/`dir`, so Hebrew is right to left

@@ -7,9 +7,9 @@ import { errorMessage } from '@/lib/i18n';
 import { byName, downloadFile, fileEntries, fileName, loadPictures, recipesFile } from '@/lib/exportFile';
 import styles from './AccountDialog.module.css';
 
-// At the bottom of "My account", since it is rarely used: every recipe of the user's in one
-// HTML file, sorted by name with a table of contents. The small thumb of each picture keeps
-// a file of hundreds of recipes light enough to open on a phone.
+// Near the bottom of "My account" (above "Delete my account"), since it is rarely used:
+// every recipe of the user's in one HTML file, sorted by name with a table of contents. The
+// small thumb of each picture keeps a file of hundreds of recipes light enough for a phone.
 export default function ExportAllSection({ busy, setBusy }) {
   const { lang, t } = useLanguage();
   const [error, setError] = useState('');

@@ -14,8 +14,8 @@ import styles from './AccountDialog.module.css';
 // "My account": change the username, the password and the user's three defaults (new recipes
 // public or private; copy the tags with someone else's recipe; open in Hebrew), confirmed with an "are you
 // sure?" box. The old password isn't asked for (the owner's choice: the session already proves
-// who this is). The admin also gets "Log in as another user" here; everyone else gets
-// "Delete my account". Last comes "Download all my recipes", for everyone.
+// who this is). Then "Download all my recipes", for everyone. The admin also gets "Log in as
+// another user" here; everyone else gets "Delete my account", last.
 export default function AccountDialog({ onClose }) {
   const { t } = useLanguage();
   const { user, updateAccount } = useAuth();
@@ -148,8 +148,8 @@ export default function AccountDialog({ onClose }) {
       </form>
 
       {user.is_admin && <ImpersonateSection busy={busy} setBusy={setBusy} />}
-      {!user.is_admin && <DeleteAccountSection busy={busy} setBusy={setBusy} />}
       <ExportAllSection busy={busy} setBusy={setBusy} />
+      {!user.is_admin && <DeleteAccountSection busy={busy} setBusy={setBusy} />}
 
       {confirming && (
         <ConfirmDialog
