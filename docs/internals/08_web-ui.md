@@ -74,7 +74,8 @@ What each screen shows is in its component; these are the decisions behind them.
 - **My account** is a popup from the name in the header. No old password and no typing the
   new one twice (the owner's choice); it asks before saving. The admin also sees "Log in as
   another user" ([Login → Admin](./03_auth.md#admin-login-as-a-user)); everyone else sees
-  "Delete my account" ([Login → Deleting](./03_auth.md#deleting-an-account)).
+  "Delete my account" ([Login → Deleting](./03_auth.md#deleting-an-account)). At the bottom,
+  for everyone, a quiet "Download all my recipes" ([Saving as a file](#saving-recipes-as-a-file)).
 - **Recently deleted** is a popup from a quiet button at the end of Home, shown only while
   there is something to restore. A guest has no bin: their delete is final, and the
   confirmation says so.
@@ -101,6 +102,29 @@ than a button that can't work.
   recipe. Browse searches both languages, so the receiver's language doesn't matter.
 - Logged out, the login screen comes first, then Browse with the search; a guest sees it
   too.
+
+## Saving recipes as a file
+
+For keeping recipes outside the app (a backup, someone with no app, printing): one **HTML
+file** that opens in any phone's or computer's browser, built in the browser by
+`lib/exportFile.js` from data the app already loads, with **no endpoint of its own**. Rarely
+used, so it stays off the main screens: one recipe from a quiet "Save as a file" under the
+Share choices, all of them from the bottom of "My account" (sorted by name, with a table of
+contents).
+
+- Self-contained, so it opens offline and years later: inline CSS, pictures as data URIs,
+  no script. Each language's text carries its own `lang`/`dir`, so Hebrew is right to left
+  whatever the file's language; headings are in the text's own language, the details
+  (author, source, tags, calories and protein) once, in the app's.
+- Both languages when written, the app's first. Print starts each recipe on a new page.
+- **Everything from the recipe is escaped** (`escapeHtml`): names, lines, author and tags are
+  user and model input. A source becomes a link only when it is `http(s)`, and a picture is
+  embedded only with a JPEG, PNG, WebP or GIF type (no SVG, which can run script).
+- A picture that fails to load is left out and the file is still made. One recipe gets its
+  full picture; "all" gets the thumbs, so hundreds of recipes stay light enough for a phone.
+- Not for guests (the owner's choice): they have neither Share nor "My account".
+- Text sharing builds plain text with `recipeText` in `lib/share.js`; the file builds its own
+  markup, since the two have nothing in common past the field order.
 
 ## Share to the app
 
@@ -177,6 +201,8 @@ installable. The service worker caches no pages; it only receives shares. Needs 
   has every word of that name, and finds nothing once the recipe is renamed, made private or
   deleted. The sharer opening their own link sees nothing either: Browse never lists one's
   own recipes.
+- "Download all my recipes" embeds only the small thumbs, so its pictures look soft when
+  printed large; a single recipe's file has the full picture.
 - The third-language note on a recipe goes by script only, so another language written in
   Latin letters (Spanish words in the English text) doesn't bring it up.
 - Multiplying the amounts is a best effort on free text, so some lines come out wrong:

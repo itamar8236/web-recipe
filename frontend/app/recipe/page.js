@@ -17,6 +17,7 @@ import { hasForeignScript } from '@/lib/foreignScript';
 import { scaleIngredient } from '@/lib/scale';
 import { stepIngredients } from '@/lib/stepIngredients';
 import { recipeShareLink, recipeText, shareLink } from '@/lib/share';
+import { downloadFile, fileEntries, fileName, loadPictures, recipeName, recipesFile } from '@/lib/exportFile';
 import * as api from '@/lib/api';
 import styles from './recipe.module.css';
 
@@ -47,6 +48,7 @@ function RecipeView() {
   const loggedIn = useAuth().status === 'user';
   const [error, setError] = useState('');
   const [choosingShare, setChoosingShare] = useState(false);
+  const [savingFile, setSavingFile] = useState(false);
   // null | { copied: true } (the button says so for a moment)
   // | { failed: { value, multiline } } (copying failed: the link or text to copy by hand)
   const [shared, setShared] = useState(null);
@@ -144,9 +146,24 @@ function RecipeView() {
 
   // 'link': a link to Browse, for someone who uses the app. 'text': the recipe as it is
   // shown, with headings in the text's own language, for anyone.
+  // 'file': both languages, the picture and the details, as one HTML file to keep or print.
   async function share(kind) {
     setChoosingShare(false);
     setShared(null);
+    if (kind === 'file') {
+      setSavingFile(true);
+      setError('');
+      try {
+        const pictures = await loadPictures([recipe], 'url', api.getPictureBlob);
+        const name = recipeName(recipe, lang);
+        downloadFile(recipesFile(fileEntries([recipe], tags, pictures), lang, name), fileName(name));
+      } catch (err) {
+        setError(errorMessage(t, err));
+      } finally {
+        setSavingFile(false);
+      }
+      return;
+    }
     const item =
       kind === 'link'
         ? { title: content.name, text: t.shareText(content.name), url: recipeShareLink(window.location.origin, content.name) }
@@ -324,8 +341,10 @@ function RecipeView() {
       <div className={styles.actions}>
         <Link href={`/recipe/edit?id=${recipe.id}`} className="button">{t.edit}</Link>
         {loggedIn && (
-          <button type="button" className="button secondary" onClick={() => setChoosingShare(true)}>
-            <span aria-live="polite" className={styles.nowrap}>{shared?.copied ? `${t.linkCopied} ✓` : t.share}</span>
+          <button type="button" className="button secondary" disabled={savingFile} onClick={() => setChoosingShare(true)}>
+            <span aria-live="polite" className={styles.nowrap}>
+              {savingFile ? t.preparingFile : shared?.copied ? `${t.linkCopied} ✓` : t.share}
+            </span>
           </button>
         )}
         <button type="button" className="button danger" disabled={busy !== null} onClick={() => setConfirmingDelete(true)}>
