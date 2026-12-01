@@ -159,6 +159,46 @@
   font-size: 16px;
 }
 
+/* One big button: cooking mode is for a phone propped up on the counter. */
+.cooking {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cookingButton {
+  width: 100%;
+}
+
+.cookingHint {
+  margin: 0;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+/* In cooking mode each line is a button that looks like the text it holds, filling the line
+   so a tap anywhere on it counts. */
+.crossButton {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.crossed {
+  opacity: 0.5;
+}
+
+.crossed .crossButton {
+  text-decoration: line-through;
+}
+
 /* Small, like "Recently deleted" on Home: the feature is rarely used. */
 .multiplyOpen {
   display: flex;
@@ -264,17 +304,15 @@
   flex: 1;
 }
 
-/* A step's ingredients, quiet beside the step's own text: small pills that wrap. */
+/* A step's ingredients in cooking mode, quiet beside the step's own text: small pills that wrap. */
 .stepIngredients {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
 }
 
-.stepIngredients li {
+.stepIngredient {
   padding: 3px 10px;
   border-radius: var(--radius-sm);
   background: var(--accent-soft);
