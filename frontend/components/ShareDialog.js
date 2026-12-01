@@ -6,7 +6,7 @@ import styles from './ShareDialog.module.css';
 
 // What to share: a link (for someone who uses the app) or the whole recipe as text (for
 // anyone). Each choice says who it is for, so nobody has to know what "a link to Browse" means.
-// `onPick` gets 'link' or 'text'; it must share at once, since the browser lets the share
+// `onPick` gets 'link', 'text' or 'file' (the recipe as one HTML file); a link or text must share at once, since the browser lets the share
 // sheet open only right after a tap. A private recipe (`linkAllowed` false) has no link,
 // since Browse shows only public ones: a line says why, instead of a button that can't work.
 export default function ShareDialog({ linkAllowed, onPick, onCancel }) {
@@ -40,6 +40,11 @@ export default function ShareDialog({ linkAllowed, onPick, onCancel }) {
         {choice('text', t.shareAsText, t.shareAsTextHint)}
       </div>
       {!linkAllowed && <p className={styles.note}>{t.shareLinkNeedsPublic}</p>}
+      {/* Rarely used, so a quiet button rather than a third big tile. */}
+      <button type="button" className={styles.fileChoice} onClick={() => onPick('file')}>
+        <span className={styles.fileLabel}>{t.shareAsFile}</span>
+        <span className={styles.hint}>{t.shareAsFileHint}</span>
+      </button>
       <button type="button" className={`button secondary ${styles.cancel}`} onClick={onCancel}>
         {t.cancel}
       </button>

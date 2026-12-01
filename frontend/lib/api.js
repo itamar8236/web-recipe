@@ -86,6 +86,12 @@ export async function deleteAccount() {
   await dataRequest('/api/auth/me', 'DELETE');
 }
 
+// Logs out every other device of the logged-in user; this one stays logged in. Returns how
+// many devices were logged out.
+export async function logoutOtherDevices() {
+  return (await dataRequest('/api/auth/logout-others', 'POST')).loggedOut;
+}
+
 // Admin only: everyone the admin can log in as, `[{ id, username }]`, A to Z.
 export async function getUsers() {
   return (await dataRequest('/api/admin/users')).users;
@@ -337,9 +343,22 @@ export async function removeRecipePicture(id) {
   await dataRequest(`/api/recipes/${id}/picture`, 'DELETE');
 }
 
+// A picture's bytes, from its `url` or `thumb` address, as a Blob (to put it in a saved file).
+export async function getPictureBlob(address) {
+  let response;
+  try {
+    response = await fetch(address);
+  } catch {
+    throw new ApiError(0, 'network');
+  }
+  if (!response.ok) throw new ApiError(response.status, 'server_error');
+  return response.blob();
+}
+
 // ---- Browse: other users' public recipes ----
-// A browsed recipe is { id, owner, tags: [name], link, picture, en, he }: who saved it and its tags
-// by name. A guest reads it too (it is public); only saving a copy needs an account.
+// A browsed recipe is { id, owner, tags: [name], link, picture, en, he, savedId }: who saved it,
+// its tags by name, and the id of the user's own copy of it (null when none, always for a
+// guest). A guest reads it too (it is public); only saving a copy needs an account.
 
 // A number for a new random order of the feed (the backend's order depends on it).
 export const newBrowseSeed = () => 1 + Math.floor(Math.random() * 1000000);

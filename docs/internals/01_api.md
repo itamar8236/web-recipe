@@ -34,6 +34,7 @@ pages linked from each section.
 | `POST /api/auth/register` `{username, password}` | Create a user (never admin, waiting for approval) and log in | 201 `{user}` (`pending: true`) | 400 `username_invalid` (1-50 chars after trimming), 400 `password_invalid` (1-200 chars), 400 `invalid_request`, 409 `username_taken` (case-insensitive), 403 `user_limit` (50 users) |
 | `POST /api/auth/login` `{username, password}` | Log in on this device | 200 `{user}` | 400 `invalid_request`, 401 `invalid_credentials` (same for wrong password and unknown user) |
 | `POST /api/auth/logout` | Delete this device's session | 200 `{ok}` | none (works without a session) |
+| `POST /api/auth/logout-others` | Log out every other device of the logged-in user; this one stays. The admin logged in as a user logs out that user's devices, never their own ([Login](./03_auth.md#passwords-and-sessions)) | 200 `{loggedOut}` (how many devices) | 401 `not_logged_in` |
 | `GET /api/auth/me` | Who is logged in | 200 `{user}` | 401 `not_logged_in` |
 | `PUT /api/auth/me` `{username?, password?, defaultPublic?, copyTags?, hebrewDefault?}` | Change your own username, password and/or defaults (at least one; the old password is not asked for). Every existing login stays | 200 `{user}` | 400 `invalid_request` (also a default that isn't `true`/`false`), `username_invalid`, `password_invalid` (same limits as sign-up), 409 `username_taken`, 401 `not_logged_in` |
 | `DELETE /api/auth/me` | Delete your own account and everything in it, for good, and log this device out (the admin logged in as you stays logged in, as the admin) ([Login](./03_auth.md#deleting-an-account)) | 200 `{ok}` | 403 `admin_cannot_delete`, 401 `not_logged_in` |
@@ -95,9 +96,10 @@ and `thumb` at most 100,000; anything else is `picture_invalid` / `picture_too_b
 | `GET /api/browse?seed=<n>[&after=<next>]` or `?sort=<order>[&after=<next>]` | One page (10) of other users' public recipes; with no session (a guest), every user's | 200 `{recipes, next}` | 400 `invalid_request` (an unknown `sort`, `seed` not a whole number from 1 to 1000002, or a bad `after`) |
 | `POST /api/browse/:id/copy` `{}` | Save your own copy of that recipe | 201 `{recipe}` (the new one) | 404 `not_found` (missing, private, or your own), 401 `not_logged_in` |
 
-A browsed recipe is `{ id, owner, tags, link, fromPhoto, author, picture, en, he }`:
+A browsed recipe is `{ id, owner, tags, link, fromPhoto, author, picture, en, he, savedId }`:
 `owner` is the username of who saved it and `tags` its tag **names** (ids mean nothing to
-another user). The owner's favorite mark is never sent, nor the calories and protein; a
+another user). `savedId` is the id of your own copy of it (the newest, not one in Recently
+deleted), or `null`; always `null` for a guest. The owner's favorite mark is never sent, nor the calories and protein; a
 copy brings them along. `sort` is `newest`, `oldest`, `protein`, `kcal_high`, `kcal_low`
 or `random` (the default, the only one that needs `seed`). `next` is `null` on the last
 page and comes back as `after`. How the order and the copy work: [Data](./02_data.md#browse).
