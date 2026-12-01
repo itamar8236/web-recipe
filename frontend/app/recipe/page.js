@@ -267,20 +267,6 @@ function RecipeView() {
 
       {!content.translated && <p className={styles.notice}>{t.notTranslated}</p>}
 
-      {canCook && (
-        <div className={styles.cooking}>
-          <button
-            type="button"
-            className={`button ${cooking ? 'secondary' : ''} ${styles.cookingButton}`}
-            aria-pressed={cooking}
-            onClick={() => setCooking(!cooking)}
-          >
-            {cooking ? t.stopCooking : `🍳 ${t.startCooking}`}
-          </button>
-          {cooking && <p className={styles.cookingHint} role="status">{t.cookingHint}</p>}
-        </div>
-      )}
-
       <section className={styles.card}>
         <h2 className={styles.ingredientsTitle}>
           {t.ingredients}
@@ -342,6 +328,20 @@ function RecipeView() {
           ))}
         </ol>
       </section>
+
+      {canCook && (
+        <div className={styles.cooking}>
+          <button
+            type="button"
+            className={`button ${cooking ? 'secondary' : ''} ${styles.cookingButton}`}
+            aria-pressed={cooking}
+            onClick={() => setCooking(!cooking)}
+          >
+            {cooking ? t.stopCooking : `🍳 ${t.startCooking}`}
+          </button>
+          {cooking && <p className={styles.cookingHint} role="status">{t.cookingHint}</p>}
+        </div>
+      )}
 
       {(recipe.calories !== null || recipe.protein !== null) && (
         <section className={styles.card}>

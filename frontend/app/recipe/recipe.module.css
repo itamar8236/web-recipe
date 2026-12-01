@@ -159,7 +159,7 @@
   font-size: 16px;
 }
 
-/* One big button: cooking mode is for a phone propped up on the counter. */
+/* One big button under the instructions: cooking mode is for a phone propped up on the counter. */
 .cooking {
   display: flex;
   flex-direction: column;

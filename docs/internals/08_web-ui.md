@@ -54,7 +54,7 @@ What each screen shows is in its component; these are the decisions behind them.
   not a model: instant, free and the same every time, and a wrong line is easy to spot.
   Only lines with an amount change ("salt to taste" stays); the steps keep the recipe's own
   amounts. An amount only in words it can't rewrite ("מיץ מלימון אחד") gets "(×2)" added.
-  "Cooking mode" is one big button above the ingredients, for everyone including guests,
+  "Cooking mode" is one big button under the instructions, for everyone including guests,
   off on every visit and never saved; leaving the page ends it. While on, the screen stays on
   (`lib/wakeLock.js`, asked again each time the page comes back into view, since the browser
   drops the lock when it is hidden; where the browser lacks it or refuses, the screen sleeps
