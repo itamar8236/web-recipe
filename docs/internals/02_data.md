@@ -60,9 +60,15 @@ one row ([Models → Quota](./05_models.md#quota)).
 
 ## Browse
 
-- Every public recipe of every other user shows. A copy keeps **no link to its original**
-  (the owner's choice), so a recipe the user already saved shows again, another user's
-  public copy shows beside the original, and saving one twice makes two copies.
+- Every public recipe of every other user shows, and another user's public copy shows
+  beside its original. A copy records only **which recipe it was copied from**
+  (`recipes.copied_from`, the recipe tapped, even when that is itself a copy), and only so
+  Browse can mark a recipe the user already saved: each browsed recipe carries `savedId`, the
+  user's own copy (the newest), else null. A copy in Recently deleted doesn't count; restoring
+  it keeps the link, so it counts again. Saving one twice still makes two copies.
+- `copied_from` has **no foreign key** and nothing else reads it: deleting, restoring (a new
+  id) or hiding the original leaves the copy as it is (it just stops matching), and the API
+  never returns the column itself. Copies saved before it existed have none.
 - **Random order with no stored state**: the browser picks `seed` once per visit and the
   order is by `(id + seed)³ mod 1000003`. Every order, random included, is "a key, smallest
   first, then the id" (a "most first" key is negated), so they share one query and one
@@ -72,7 +78,7 @@ one row ([Models → Quota](./05_models.md#quota)).
 - **Copy**: the same text, link, platform, model, author, calories, protein and picture; no
   favorite; public or private by the user's `defaultPublic`. With `copyTags` on, each tag
   is found by name among the user's own or created. Later changes to either don't reach the
-  other.
+  other: `copied_from` is a marker for Browse, not a sync.
 
 ## Schema changes
 

@@ -10,13 +10,15 @@ import styles from './BrowseCard.module.css';
 
 // One recipe of another user in the Browse feed: its name, who saved it and its tags, the
 // whole recipe behind "Show recipe", and one button that saves the user's own copy. A
-// guest sees that button too, turned off, with a line saying a copy needs an account.
+// recipe the user already saved (now or on an earlier visit) shows as saved, with a link to
+// their copy and a quiet "Save another copy", since saving twice is sometimes meant. A
+// guest sees the save button too, turned off, with a line saying a copy needs an account.
 export default function BrowseCard({ recipe }) {
   const { lang, t } = useLanguage();
   const isGuest = useAuth().status === 'guest';
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [savedId, setSavedId] = useState(null); // the id of the user's copy, once saved
+  const [savedId, setSavedId] = useState(recipe.savedId ?? null); // the id of the user's copy
   const [error, setError] = useState('');
 
   const content = pickLanguage(recipe, lang);
@@ -98,10 +100,15 @@ export default function BrowseCard({ recipe }) {
             {saving ? t.saving : `+ ${t.saveCopy}`}
           </button>
         ) : (
-          <p className={styles.saved} role="status">
-            <span>✓ {t.savedCopy}</span>
-            <Link href={`/recipe?id=${savedId}`} className={styles.openSaved}>{t.openRecipe}</Link>
-          </p>
+          <>
+            <p className={styles.saved} role="status">
+              <span>✓ {t.savedCopy}</span>
+              <Link href={`/recipe?id=${savedId}`} className={styles.openSaved}>{t.openRecipe}</Link>
+            </p>
+            <button type="button" className={styles.saveAgain} disabled={saving} onClick={save}>
+              {saving ? t.saving : t.saveAnotherCopy}
+            </button>
+          </>
         )}
       </div>
       {isGuest && <p className="hint">{t.errCopyNeedsLogin}</p>}

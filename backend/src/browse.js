@@ -29,19 +29,26 @@ const ORDER_KEYS = {
 };
 
 // What Browse may show the user (?1, null for a guest): every public recipe of another
-// user. `IS NOT`, since `<> NULL` would match nothing. A copy is a
-// plain recipe with no link to its original, so a recipe the user already saved shows
-// again, and so does another user's public copy of it (the owner's choice: simple).
+// user. `IS NOT`, since `<> NULL` would match nothing. A recipe the user already saved
+// still shows (as saved, see SAVED_ID), and so does another user's public copy of it.
 const VISIBLE = 'r.user_id IS NOT ?1 AND r.is_public = 1';
+
+// The user's own copy of the recipe (the newest, if they saved it more than once), or null.
+// A copy in "Recently deleted" isn't in recipes, so it doesn't count until it is restored.
+// For a guest ?1 is null, which matches no copy.
+const SAVED_ID = '(SELECT MAX(c.id) FROM recipes AS c WHERE c.user_id = ?1 AND c.copied_from = r.id)';
 
 const TAG_NAMES = `(SELECT json_group_array(tags.name) FROM recipe_tags
   JOIN tags ON tags.id = recipe_tags.tag_id WHERE recipe_tags.recipe_id = r.id)`;
 
 // A recipe as Browse shows it: who saved it and its tags by name (tag ids mean nothing to
-// another user), and none of the owner's own marks.
+// another user), none of the owner's own marks, and the id of the user's own copy, if any.
 function toBrowseRecipe(row) {
   const { id, link, fromPhoto, author, picture, en, he } = toRecipe({ ...row, tag_ids: '[]' });
-  return { id, owner: row.owner, tags: JSON.parse(row.tag_names), link, fromPhoto, author, picture, en, he };
+  return {
+    id, owner: row.owner, tags: JSON.parse(row.tag_names), link, fromPhoto, author, picture, en, he,
+    savedId: row.saved_id,
+  };
 }
 
 // A whole number from the query string (negative when `min` allows it), or null.
@@ -74,7 +81,7 @@ async function listBrowse(request, env, userId) {
   const { results } = await env.DB.prepare(
     `SELECT r.id, r.is_favorite, r.is_public, r.source_url, r.source_model, r.calories, r.protein, r.author,
             r.name_en, r.ingredients_en, r.steps_en, r.name_he, r.ingredients_he, r.steps_he,
-            users.username AS owner, ${TAG_NAMES} AS tag_names, ${RECIPE_PICTURE_AT('r')}, ${orderKey} AS order_key
+            users.username AS owner, ${TAG_NAMES} AS tag_names, ${SAVED_ID} AS saved_id, ${RECIPE_PICTURE_AT('r')}, ${orderKey} AS order_key
        FROM recipes AS r JOIN users ON users.id = r.user_id
       WHERE ${VISIBLE}
         AND (${orderKey} > ?3 OR (${orderKey} = ?3 AND r.id > ?4))
@@ -96,15 +103,16 @@ async function listBrowse(request, env, userId) {
 // calories, protein, author and picture,
 // public or private as the user's default says, with no favorite. Its tags come too when
 // the user's "copy tags" default is on, as the user's own tags (found by name, or made).
-// Saving the same recipe again makes another copy.
+// The copy remembers which recipe it came from (copied_from, even when that is itself a
+// copy), only so Browse can show it as saved. Saving the same recipe again makes another copy.
 async function copyRecipe(env, userId, id) {
   const copy = await env.DB.prepare(
     `INSERT INTO recipes (user_id, is_public, platform, source_url, source_model,
        name_en, ingredients_en, steps_en, name_he, ingredients_he, steps_he,
-       machine_translated_lang, calories, protein, author, created_at, updated_at)
+       machine_translated_lang, calories, protein, author, copied_from, created_at, updated_at)
      SELECT ?1, (SELECT default_public FROM users WHERE id = ?1), r.platform, r.source_url, r.source_model,
        r.name_en, r.ingredients_en, r.steps_en, r.name_he, r.ingredients_he, r.steps_he,
-       r.machine_translated_lang, r.calories, r.protein, r.author, ?3, ?3
+       r.machine_translated_lang, r.calories, r.protein, r.author, r.id, ?3, ?3
      FROM recipes AS r
      WHERE r.id = ?2 AND ${VISIBLE}
      RETURNING id`,

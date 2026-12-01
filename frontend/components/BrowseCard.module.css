@@ -155,6 +155,24 @@
   color: inherit;
 }
 
+/* Quiet on purpose: a second copy is rarely wanted, so it never competes with "Open". */
+.saveAgain {
+  flex: 1 1 100%;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font-size: 15px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.saveAgain:disabled {
+  cursor: default;
+  text-decoration: none;
+}
+
 @media (min-width: 760px) {
   .card {
     padding: 20px 22px;

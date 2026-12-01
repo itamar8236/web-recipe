@@ -69,8 +69,9 @@ What each screen shows is in its component; these are the decisions behind them.
 - **Browse** (`/browse`, for a guest too): two big tabs switch between "My recipes" and
   "From others". It loads by itself as the user scrolls (`IntersectionObserver`), with a
   "Show more" button too. While a search matches few, more pages keep loading until enough
-  match. "Save a copy" saves at once, with no question: a copy is easy to delete. A guest's
-  is turned off, with a line saying it needs a login.
+  match. "Save a copy" saves at once, with no question: a copy is easy to delete. A recipe
+  already saved (`savedId`) shows "Saved" with a link to the copy, and a quiet "Save another
+  copy". A guest's is turned off, with a line saying it needs a login.
 - **My account** is a popup from the name in the header. No old password and no typing the
   new one twice (the owner's choice); it asks before saving. The admin also sees "Log in as
   another user" ([Login → Admin](./03_auth.md#admin-login-as-a-user)); everyone else sees
