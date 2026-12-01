@@ -53,6 +53,9 @@ All of this is built, except what says *may come later*; the linked sections hav
 - **Sharing a recipe**: as the full recipe text, or, for a public one only, as a link that
   opens Browse with the recipe's name in the search, so it shows up for whoever opens it
   (`docs/internals/08_web-ui.md` → Sharing a recipe).
+- **Save as a file**: one recipe (from Share) or all of a user's (from "My account") as one
+  HTML file that opens on any phone with no app; not for guests (`docs/internals/08_web-ui.md` →
+  Saving recipes as a file).
 - **Share to the app** (Android, installed app): sharing a post, a page, or 1 to 7 photos
   from the gallery starts the import at once and closes the app (`docs/internals/08_web-ui.md` →
   Share to the app).

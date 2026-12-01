@@ -343,6 +343,18 @@ export async function removeRecipePicture(id) {
   await dataRequest(`/api/recipes/${id}/picture`, 'DELETE');
 }
 
+// A picture's bytes, from its `url` or `thumb` address, as a Blob (to put it in a saved file).
+export async function getPictureBlob(address) {
+  let response;
+  try {
+    response = await fetch(address);
+  } catch {
+    throw new ApiError(0, 'network');
+  }
+  if (!response.ok) throw new ApiError(response.status, 'server_error');
+  return response.blob();
+}
+
 // ---- Browse: other users' public recipes ----
 // A browsed recipe is { id, owner, tags: [name], link, picture, en, he }: who saved it and its tags
 // by name. A guest reads it too (it is public); only saving a copy needs an account.
