@@ -8,7 +8,7 @@ import { handleSubstitute } from './substitute.js';
 import { handleTranslate } from './translate.js';
 import { fail, json, readJson } from './http.js';
 import { hashPassword, verifyPassword } from './password.js';
-import { actAs, endSession, getSessionUser, startSession } from './session.js';
+import { actAs, endOtherSessions, endSession, getSessionUser, startSession } from './session.js';
 
 export { ImportWorkflow } from './import/workflow.js';
 
@@ -202,6 +202,12 @@ async function impersonate(request, env, user) {
   return json({ user: publicUser(target) });
 }
 
+// Logs out every other device of the user, keeping this one. While the admin acts as a
+// user, that user's devices are logged out, and the admin's own logins stay.
+async function logoutOthers(request, env, user) {
+  return json({ loggedOut: await endOtherSessions(request, env, user.id) });
+}
+
 async function logout(request, env) {
   return json({ ok: true }, 200, await endSession(request, env));
 }
@@ -229,6 +235,7 @@ async function handleApi(request, env, path) {
   if (user.approved !== 1) return fail(403, 'pending_approval');
   if (method === 'PUT' && path === '/api/auth/me') return updateMe(request, env, user);
   if (method === 'DELETE' && path === '/api/auth/me') return deleteMe(request, env, user);
+  if (method === 'POST' && path === '/api/auth/logout-others') return logoutOthers(request, env, user);
   if (method === 'GET' && path === '/api/admin/users') return listUsers(env, user);
   if (method === 'POST' && path === '/api/admin/impersonate') return impersonate(request, env, user);
   if (method === 'GET' && path === '/api/admin/pending') return listPending(env, user);
