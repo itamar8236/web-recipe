@@ -35,8 +35,12 @@ const VISIBLE = 'r.user_id IS NOT ?1 AND r.is_public = 1';
 
 // The user's own copy of the recipe (the newest, if they saved it more than once), or null.
 // A copy in "Recently deleted" isn't in recipes, so it doesn't count until it is restored.
-// For a guest ?1 is null, which matches no copy.
-const SAVED_ID = '(SELECT MAX(c.id) FROM recipes AS c WHERE c.user_id = ?1 AND c.copied_from = r.id)';
+// For a guest ?1 is null, which matches no copy. Ids are reused (no AUTOINCREMENT: once the
+// highest rows are deleted, the next recipe gets the same id), so a copy whose original was
+// deleted could point at a newer recipe that took its id. A copy is always made after its
+// original, and a restore keeps both created_at, so the copy must be at least as new.
+const SAVED_ID = `(SELECT MAX(c.id) FROM recipes AS c
+  WHERE c.user_id = ?1 AND c.copied_from = r.id AND c.created_at >= r.created_at)`;
 
 const TAG_NAMES = `(SELECT json_group_array(tags.name) FROM recipe_tags
   JOIN tags ON tags.id = recipe_tags.tag_id WHERE recipe_tags.recipe_id = r.id)`;

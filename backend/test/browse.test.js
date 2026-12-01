@@ -262,6 +262,23 @@ describe('saving a copy', () => {
     expect(await savedId()).toBe(restored.id);
   });
 
+  it('never shows a newer recipe that reused the original’s id as saved', async () => {
+    const original = await newRecipe(dana, 'Toast');
+    const { recipe } = await (await copy(noa, original.id)).json();
+    await as(noa).del(`/api/recipes/${recipe.id}`);
+    await as(dana).del(`/api/recipes/${original.id}`);
+    // SQLite gives the next recipe the highest id plus one, which is the original's again.
+    const lior = cookiesFrom(await register('lior'));
+    const reused = await newRecipe(lior, 'Soup');
+    expect(reused.id).toBe(original.id);
+    // Made later than the copy, even if this test runs within one millisecond.
+    await env.DB.prepare('UPDATE recipes SET created_at = created_at + 1000 WHERE id = ?').bind(reused.id).run();
+
+    const [binned] = (await (await as(noa).get('/api/deleted-recipes')).json()).recipes;
+    await as(noa).post(`/api/deleted-recipes/${binned.id}/restore`, {});
+    expect((await browse(noa)).recipes.find((r) => r.id === reused.id).savedId).toBeNull();
+  });
+
   it('refuses your own recipe, a missing one, and a visitor', async () => {
     const mine = await newRecipe(noa, 'Mine');
     expect((await copy(noa, mine.id)).status).toBe(404);

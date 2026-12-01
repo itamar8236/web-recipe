@@ -142,7 +142,8 @@ END;
 -- recipe). Only Browse reads it, to show a recipe the user already saved as saved; nothing
 -- else does, so later changes to either recipe never reach the other. It has no foreign
 -- key on purpose: the original may be deleted, restored under a new id or made private,
--- and the copy stays as it is.
+-- and the copy stays as it is. Ids are reused (no AUTOINCREMENT), so a deleted original's id
+-- may later belong to another recipe; Browse also compares created_at (docs/internals/02_data.md).
 -- calories (kcal) and protein (grams) are per serving, whole numbers, NULL when not known.
 -- An import's model fills them in, and the user can write or change them. They are the
 -- same in both languages.
