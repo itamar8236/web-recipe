@@ -60,9 +60,19 @@ one row ([Models → Quota](./05_models.md#quota)).
 
 ## Browse
 
-- Every public recipe of every other user shows. A copy keeps **no link to its original**
-  (the owner's choice), so a recipe the user already saved shows again, another user's
-  public copy shows beside the original, and saving one twice makes two copies.
+- Every public recipe of every other user shows, and another user's public copy shows
+  beside its original. A copy records only **which recipe it was copied from**
+  (`recipes.copied_from`, the recipe tapped, even when that is itself a copy), and only so
+  Browse can mark a recipe the user already saved: each browsed recipe carries `savedId`, the
+  user's own copy (the newest), else null. A copy in Recently deleted doesn't count; restoring
+  it keeps the link, so it counts again. Saving one twice still makes two copies.
+- `copied_from` has **no foreign key** and nothing else reads it: deleting, restoring (a new
+  id) or hiding the original leaves the copy as it is, and the API never returns the column
+  itself. Copies saved before it existed have none.
+- **Ids are reused** (`recipes.id` has no `AUTOINCREMENT`, and Recently deleted relies on
+  that): once the original is deleted, a later recipe can take its id. So a copy only counts
+  when it is **at least as new** (`created_at`) as the recipe it matches; a copy is always
+  made after its original, and a restore keeps both dates.
 - **Random order with no stored state**: the browser picks `seed` once per visit and the
   order is by `(id + seed)³ mod 1000003`. Every order, random included, is "a key, smallest
   first, then the id" (a "most first" key is negated), so they share one query and one
@@ -72,7 +82,7 @@ one row ([Models → Quota](./05_models.md#quota)).
 - **Copy**: the same text, link, platform, model, author, calories, protein and picture; no
   favorite; public or private by the user's `defaultPublic`. With `copyTags` on, each tag
   is found by name among the user's own or created. Later changes to either don't reach the
-  other.
+  other: `copied_from` is a marker for Browse, not a sync.
 
 ## Schema changes
 
@@ -90,4 +100,8 @@ one row ([Models → Quota](./05_models.md#quota)).
 - Production still has an empty `folders` table and an always-NULL `recipes.folder_id` from
   before tags. Dropping them needs a rebuild of `recipes`, so they stay (`schema.sql` →
   recipes). New databases don't have them.
+- A recipe **restored** from Recently deleted keeps its old `created_at`, so if it lands on
+  the id of a deleted original that someone copied, Browse can show it as saved, with
+  "Open" leading to that unrelated copy. It needs a restore to land on exactly that id, so
+  it is rare; ruling it out needs `AUTOINCREMENT`, which means rebuilding `recipes`.
 - PR previews use the production database ([Deploy](../operations/01_deploy.md)).

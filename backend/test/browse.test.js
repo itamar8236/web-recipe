@@ -224,6 +224,61 @@ describe('saving a copy', () => {
     expect(await myRecipes(noa)).toHaveLength(2);
   });
 
+  it('remembers the original, and Browse shows only your own copy as saved', async () => {
+    const original = await newRecipe(dana, 'Toast');
+    const savedId = async (who, id = original.id) => (await browse(who)).recipes.find((r) => r.id === id)?.savedId;
+    expect(await savedId(noa)).toBeNull();
+
+    const { recipe } = await (await copy(noa, original.id)).json();
+    const row = await env.DB.prepare('SELECT copied_from FROM recipes WHERE id = ?').bind(recipe.id).first();
+    expect(row.copied_from).toBe(original.id);
+    expect(await savedId(noa)).toBe(recipe.id);
+    // The copy itself is never sent with the recipe.
+    expect(recipe).not.toHaveProperty('copiedFrom');
+
+    // Another user's copy doesn't make it saved for anyone else.
+    const lior = cookiesFrom(await register('lior'));
+    expect(await savedId(lior)).toBeNull();
+    // A guest has no copy.
+    const guestPage = await (await call('/api/browse?seed=7')).json();
+    expect(guestPage.recipes.find((r) => r.id === original.id).savedId).toBeNull();
+
+    // A copy of noa's (public) copy points at noa's copy, not at dana's original.
+    const { recipe: second } = await (await copy(lior, recipe.id)).json();
+    expect(await savedId(lior, recipe.id)).toBe(second.id);
+    expect(await savedId(lior)).toBeNull();
+  });
+
+  it('stops showing a deleted copy as saved, and shows a restored one again', async () => {
+    const original = await newRecipe(dana, 'Toast');
+    const savedId = async () => (await browse(noa)).recipes[0].savedId;
+    const { recipe } = await (await copy(noa, original.id)).json();
+
+    await as(noa).del(`/api/recipes/${recipe.id}`);
+    expect(await savedId()).toBeNull();
+
+    const [binned] = (await (await as(noa).get('/api/deleted-recipes')).json()).recipes;
+    const restored = (await (await as(noa).post(`/api/deleted-recipes/${binned.id}/restore`, {})).json()).recipe;
+    expect(await savedId()).toBe(restored.id);
+  });
+
+  it('never shows a newer recipe that reused the original’s id as saved', async () => {
+    const original = await newRecipe(dana, 'Toast');
+    const { recipe } = await (await copy(noa, original.id)).json();
+    await as(noa).del(`/api/recipes/${recipe.id}`);
+    await as(dana).del(`/api/recipes/${original.id}`);
+    // SQLite gives the next recipe the highest id plus one, which is the original's again.
+    const lior = cookiesFrom(await register('lior'));
+    const reused = await newRecipe(lior, 'Soup');
+    expect(reused.id).toBe(original.id);
+    // Made later than the copy, even if this test runs within one millisecond.
+    await env.DB.prepare('UPDATE recipes SET created_at = created_at + 1000 WHERE id = ?').bind(reused.id).run();
+
+    const [binned] = (await (await as(noa).get('/api/deleted-recipes')).json()).recipes;
+    await as(noa).post(`/api/deleted-recipes/${binned.id}/restore`, {});
+    expect((await browse(noa)).recipes.find((r) => r.id === reused.id).savedId).toBeNull();
+  });
+
   it('refuses your own recipe, a missing one, and a visitor', async () => {
     const mine = await newRecipe(noa, 'Mine');
     expect((await copy(noa, mine.id)).status).toBe(404);

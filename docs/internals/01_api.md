@@ -96,9 +96,10 @@ and `thumb` at most 100,000; anything else is `picture_invalid` / `picture_too_b
 | `GET /api/browse?seed=<n>[&after=<next>]` or `?sort=<order>[&after=<next>]` | One page (10) of other users' public recipes; with no session (a guest), every user's | 200 `{recipes, next}` | 400 `invalid_request` (an unknown `sort`, `seed` not a whole number from 1 to 1000002, or a bad `after`) |
 | `POST /api/browse/:id/copy` `{}` | Save your own copy of that recipe | 201 `{recipe}` (the new one) | 404 `not_found` (missing, private, or your own), 401 `not_logged_in` |
 
-A browsed recipe is `{ id, owner, tags, link, fromPhoto, author, picture, en, he }`:
+A browsed recipe is `{ id, owner, tags, link, fromPhoto, author, picture, en, he, savedId }`:
 `owner` is the username of who saved it and `tags` its tag **names** (ids mean nothing to
-another user). The owner's favorite mark is never sent, nor the calories and protein; a
+another user). `savedId` is the id of your own copy of it (the newest, not one in Recently
+deleted), or `null`; always `null` for a guest. The owner's favorite mark is never sent, nor the calories and protein; a
 copy brings them along. `sort` is `newest`, `oldest`, `protein`, `kcal_high`, `kcal_low`
 or `random` (the default, the only one that needs `seed`). `next` is `null` on the last
 page and comes back as `after`. How the order and the copy work: [Data](./02_data.md#browse).

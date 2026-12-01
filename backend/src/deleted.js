@@ -14,7 +14,7 @@ const KEEP_MS = KEEP_DAYS * 24 * 60 * 60 * 1000;
 const SNAPSHOT_COLUMNS = [
   'is_favorite', 'is_public', 'platform', 'source_url', 'source_model',
   'name_en', 'ingredients_en', 'steps_en', 'name_he', 'ingredients_he', 'steps_he',
-  'machine_translated_lang', 'calories', 'protein', 'author', 'created_at', 'updated_at',
+  'machine_translated_lang', 'calories', 'protein', 'author', 'copied_from', 'created_at', 'updated_at',
 ];
 
 const PICTURE_COLUMNS = 'full, thumb, type, edited, updated_at';

@@ -356,8 +356,9 @@ export async function getPictureBlob(address) {
 }
 
 // ---- Browse: other users' public recipes ----
-// A browsed recipe is { id, owner, tags: [name], link, picture, en, he }: who saved it and its tags
-// by name. A guest reads it too (it is public); only saving a copy needs an account.
+// A browsed recipe is { id, owner, tags: [name], link, picture, en, he, savedId }: who saved it,
+// its tags by name, and the id of the user's own copy of it (null when none, always for a
+// guest). A guest reads it too (it is public); only saving a copy needs an account.
 
 // A number for a new random order of the feed (the backend's order depends on it).
 export const newBrowseSeed = () => 1 + Math.floor(Math.random() * 1000000);
