@@ -167,6 +167,8 @@ installable. The service worker caches no pages; it only receives shares. Needs 
   the user to tap Back.
 - `ConfirmDialog` asks for focus on Cancel with `autoFocus`, but `showModal()` then moves it to
   the first button, the confirm one, so Enter confirms.
+- Escape in a `ConfirmDialog` opened inside another dialog ("My account") closes the outer
+  one too: React passes the inner dialog's `cancel` event up to the outer one's `onCancel`.
 - **Prefetch 404s in Windows builds**: the console shows 404s for files like
   `recipe/__next.recipe.__PAGE__.txt`. Next's export names them with `path.relative()`, which
   uses `\` on Windows, so they land in subfolders the browser never asks for. Navigation still
