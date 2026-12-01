@@ -86,6 +86,12 @@ export async function deleteAccount() {
   await dataRequest('/api/auth/me', 'DELETE');
 }
 
+// Logs out every other device of the logged-in user; this one stays logged in. Returns how
+// many devices were logged out.
+export async function logoutOtherDevices() {
+  return (await dataRequest('/api/auth/logout-others', 'POST')).loggedOut;
+}
+
 // Admin only: everyone the admin can log in as, `[{ id, username }]`, A to Z.
 export async function getUsers() {
   return (await dataRequest('/api/admin/users')).users;
