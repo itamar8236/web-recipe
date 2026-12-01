@@ -11,6 +11,10 @@ Built in, stored in D1. Endpoints are in [API → Auth](./01_api.md#auth).
   SameSite=Lax, 10 years, `Secure` on https: `device` (a random id, kept across logouts)
   and `session` (a random secret; only its SHA-256 is stored, in `sessions.token_hash`).
   Login upserts the device's row, so rows grow only with new devices; logout deletes it.
+- **Log out all other devices** (in "My account", after an "are you sure?") deletes every
+  row whose `user_id` is the user, except this device's. It matches who logged in, not
+  `acting_as_user_id`, so while the admin is logged in as a user it logs out that user's
+  own devices and never the admin's (this one or any other).
 - Logins never expire. Changing your own username or password keeps every existing login,
   on every device, and doesn't ask for the old password: the owner's choice, since the
   session already proves who it is.
