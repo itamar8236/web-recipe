@@ -26,5 +26,5 @@ owner.
 
 How to run and test locally is the `local-dev` skill (`.agents/skills/local-dev/`).
 
-- [00 · Database (owner)](./operations/00_database.md): refreshing local data, migrations, production schema
+- [00 · Database (owner)](./operations/00_database.md): refreshing local data, backups and restore, migrations, production schema
 - [01 · Deploy, previews and logs](./operations/01_deploy.md)

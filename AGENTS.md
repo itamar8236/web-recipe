@@ -90,7 +90,7 @@ All of this is built, except what says *may come later*; the linked sections hav
   doc, or a skill), stop and ask whoever gave the prompt which one is right: change
   the request, or update the doc.
 - **Owner-only actions**: running a migration or `schema.sql` on production, `npm run
-  db:pull`, `wrangler login`, Worker secrets, merging PRs, and GitHub and Cloudflare
+  db:pull`, `npm run db:backup`, `wrangler login`, Worker secrets, merging PRs, and GitHub and Cloudflare
   settings. Write in the PR what the owner must run and when; never do it yourself.
 
 ## Tech stack

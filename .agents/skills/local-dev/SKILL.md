@@ -16,7 +16,7 @@ Assume wrangler is **logged out**: the owner logs in only for a moment to refres
 local copy, so agents can't reach production even by accident.
 
 ## Hard rules
-- Never pass `--remote` to any wrangler command, never run `npm run db:pull`, and never
+- Never pass `--remote` to any wrangler command, never run `npm run db:pull` or `npm run db:backup`, and never
   run `npx wrangler login` or handle Cloudflare credentials. Never add `"remote": true`
   to `backend/wrangler.jsonc`. If wrangler happens to be logged in, use it for nothing remote.
 - Never deploy (`AGENTS.md` → Never do these). Run the app only locally, with

@@ -4,6 +4,7 @@
 // so this is run as `npx wrangler login`, `npm run db:pull`, `npx wrangler logout`.
 import { execSync } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
+import { exportProduction } from './export-production.mjs';
 import { loadDump } from './load-dump.mjs';
 
 const DB = 'recipes-db';
@@ -15,7 +16,7 @@ function run(command) {
 }
 
 mkdirSync('.wrangler', { recursive: true });
-run(`npx wrangler d1 export ${DB} --remote --output=${DUMP}`);
+exportProduction(DUMP);
 
 // Start from an empty local database so rows deleted in production disappear locally too.
 rmSync('.wrangler/state/v3/d1', { recursive: true, force: true });
