@@ -86,6 +86,12 @@ export async function deleteAccount() {
   await dataRequest('/api/auth/me', 'DELETE');
 }
 
+// Logs out every other device of the logged-in user; this one stays logged in. Returns how
+// many devices were logged out.
+export async function logoutOtherDevices() {
+  return (await dataRequest('/api/auth/logout-others', 'POST')).loggedOut;
+}
+
 // Admin only: everyone the admin can log in as, `[{ id, username }]`, A to Z.
 export async function getUsers() {
   return (await dataRequest('/api/admin/users')).users;
@@ -335,6 +341,18 @@ export async function setRecipePicture(id, picture) {
 export async function removeRecipePicture(id) {
   if (guest) throw new ApiError(403, 'picture_needs_login');
   await dataRequest(`/api/recipes/${id}/picture`, 'DELETE');
+}
+
+// A picture's bytes, from its `url` or `thumb` address, as a Blob (to put it in a saved file).
+export async function getPictureBlob(address) {
+  let response;
+  try {
+    response = await fetch(address);
+  } catch {
+    throw new ApiError(0, 'network');
+  }
+  if (!response.ok) throw new ApiError(response.status, 'server_error');
+  return response.blob();
 }
 
 // ---- Browse: other users' public recipes ----

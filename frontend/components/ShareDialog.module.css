@@ -64,3 +64,27 @@
   width: 100%;
   margin-top: 16px;
 }
+
+/* "Save as a file": rarely used, so a plain line of text under the tiles, still a full tap target. */
+.fileChoice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-height: var(--tap);
+  margin-top: 12px;
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.fileLabel {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--accent-dark);
+  text-decoration: underline;
+}

@@ -16,7 +16,9 @@ import { errorMessage, pickLanguage, strings } from '@/lib/i18n';
 import { hasForeignScript } from '@/lib/foreignScript';
 import { scaleIngredient } from '@/lib/scale';
 import { stepIngredients } from '@/lib/stepIngredients';
+import { keepScreenOn } from '@/lib/wakeLock';
 import { recipeShareLink, recipeText, shareLink } from '@/lib/share';
+import { downloadFile, fileEntries, fileName, loadPictures, recipeName, recipesFile } from '@/lib/exportFile';
 import * as api from '@/lib/api';
 import styles from './recipe.module.css';
 
@@ -41,12 +43,18 @@ function RecipeView() {
   const [busy, setBusy] = useState(null); // null | 'favorite' | 'delete'
   const [factor, setFactor] = useState(1);
   const [multiplyOpen, setMultiplyOpen] = useState(false);
-  const [showStepIngredients, setShowStepIngredients] = useState(false);
+  // Cooking mode: the screen stays on, lines cross off with a tap, and each step shows its
+  // ingredients. Never saved; it ends when the page is left.
+  const [cooking, setCooking] = useState(false);
+  // Crossed-off lines, as 'i<index>' (ingredient) or 's<index>' (step). Kept while on this
+  // page, so turning cooking mode off and on again by mistake loses nothing.
+  const [crossed, setCrossed] = useState(() => new Set());
   // A guest's recipes are never sent anywhere, so public or private means nothing to them.
   // Public or private is changed in the edit form; this page only says which it is.
   const loggedIn = useAuth().status === 'user';
   const [error, setError] = useState('');
   const [choosingShare, setChoosingShare] = useState(false);
+  const [savingFile, setSavingFile] = useState(false);
   // null | { copied: true } (the button says so for a moment)
   // | { failed: { value, multiline } } (copying failed: the link or text to copy by hand)
   const [shared, setShared] = useState(null);
@@ -69,6 +77,8 @@ function RecipeView() {
       cancelled = true;
     };
   }, [id, attempt]);
+
+  useEffect(() => (cooking ? keepScreenOn() : undefined), [cooking]);
 
   useEffect(() => {
     if (!shared?.copied) return undefined;
@@ -123,10 +133,32 @@ function RecipeView() {
   const otherLang = lang === 'en' ? 'he' : 'en';
   const canTranslateFromOther = content.translated && recipe[otherLang].name && !hasForeignScript(recipe[otherLang]);
   const showForeignNotice = loggedIn && hasForeignScript(content) && (canTranslateFromOther || recipe.link);
-  // Each step's ingredients, with the amounts as multiplied above. Offered only when at least
-  // one step names an ingredient.
-  const ingredientsByStep = stepIngredients(content.ingredients, content.steps);
-  const anyStepIngredients = ingredientsByStep.some((indexes) => indexes.length > 0);
+  // Each step's ingredients, with the amounts as multiplied above, shown in cooking mode.
+  const ingredientsByStep = cooking ? stepIngredients(content.ingredients, content.steps) : [];
+  const canCook = content.ingredients.length > 0 || content.steps.length > 0;
+
+  function toggleCrossed(key) {
+    setCrossed((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  // In cooking mode a line is a button that crosses it off; otherwise plain text.
+  function crossable(key, children) {
+    if (!cooking) return children;
+    return (
+      <button type="button" className={styles.crossButton} aria-pressed={crossed.has(key)} onClick={() => toggleCrossed(key)}>
+        {children}
+      </button>
+    );
+  }
+
+  function crossedClass(key) {
+    return cooking && crossed.has(key) ? styles.crossed : undefined;
+  }
 
   async function remove() {
     setConfirmingDelete(false);
@@ -144,9 +176,24 @@ function RecipeView() {
 
   // 'link': a link to Browse, for someone who uses the app. 'text': the recipe as it is
   // shown, with headings in the text's own language, for anyone.
+  // 'file': both languages, the picture and the details, as one HTML file to keep or print.
   async function share(kind) {
     setChoosingShare(false);
     setShared(null);
+    if (kind === 'file') {
+      setSavingFile(true);
+      setError('');
+      try {
+        const pictures = await loadPictures([recipe], 'url', api.getPictureBlob);
+        const name = recipeName(recipe, lang);
+        downloadFile(recipesFile(fileEntries([recipe], tags, pictures), lang, name), fileName(name));
+      } catch (err) {
+        setError(errorMessage(t, err));
+      } finally {
+        setSavingFile(false);
+      }
+      return;
+    }
     const item =
       kind === 'link'
         ? { title: content.name, text: t.shareText(content.name), url: recipeShareLink(window.location.origin, content.name) }
@@ -244,7 +291,9 @@ function RecipeView() {
         </h2>
         {factor !== 1 && <p className={styles.multipliedNote}>{t.multipliedNote}</p>}
         <ul className={styles.ingredients} lang={contentLang} dir={contentDir}>
-          {content.ingredients.map((item, i) => <li key={i}>{scaleIngredient(item, factor)}</li>)}
+          {content.ingredients.map((item, i) => (
+            <li key={i} className={crossedClass(`i${i}`)}>{crossable(`i${i}`, scaleIngredient(item, factor))}</li>
+          ))}
         </ul>
         {/* Rarely used, so it waits quietly under the list until asked for. */}
         {content.ingredients.length > 0 && !multiplyOpen && (
@@ -274,32 +323,42 @@ function RecipeView() {
         <h2>{t.instructions}</h2>
         <ol className={styles.steps} lang={contentLang} dir={contentDir}>
           {content.steps.map((step, i) => (
-            <li key={i}>
+            <li key={i} className={crossedClass(`s${i}`)}>
               <div className={styles.step}>
-                {step}
-                {showStepIngredients && ingredientsByStep[i].length > 0 && (
-                  <ul className={styles.stepIngredients} aria-label={t.stepIngredientsLabel}>
-                    {ingredientsByStep[i].map((index) => (
-                      <li key={index}>{scaleIngredient(content.ingredients[index], factor)}</li>
-                    ))}
-                  </ul>
-                )}
+                {crossable(`s${i}`, (
+                  <>
+                    {step}
+                    {/* Spans, not a list: a button may hold only text. */}
+                    {cooking && ingredientsByStep[i].length > 0 && (
+                      <span className={styles.stepIngredients}>
+                        {ingredientsByStep[i].map((index) => (
+                          <span key={index} className={styles.stepIngredient}>
+                            {scaleIngredient(content.ingredients[index], factor)}
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                  </>
+                ))}
               </div>
             </li>
           ))}
         </ol>
-        {/* Rarely used too, so it is off until asked for, like "Multiply the amounts". */}
-        {anyStepIngredients && (
+      </section>
+
+      {canCook && (
+        <div className={styles.cooking}>
           <button
             type="button"
-            className={`button secondary ${styles.multiplyOpen}`}
-            aria-pressed={showStepIngredients}
-            onClick={() => setShowStepIngredients(!showStepIngredients)}
+            className={`button ${cooking ? 'secondary' : ''} ${styles.cookingButton}`}
+            aria-pressed={cooking}
+            onClick={() => setCooking(!cooking)}
           >
-            {showStepIngredients ? t.hideStepIngredients : t.showStepIngredients}
+            {cooking ? t.stopCooking : `🍳 ${t.startCooking}`}
           </button>
-        )}
-      </section>
+          {cooking && <p className={styles.cookingHint} role="status">{t.cookingHint}</p>}
+        </div>
+      )}
 
       {(recipe.calories !== null || recipe.protein !== null) && (
         <section className={styles.card}>
@@ -324,8 +383,10 @@ function RecipeView() {
       <div className={styles.actions}>
         <Link href={`/recipe/edit?id=${recipe.id}`} className="button">{t.edit}</Link>
         {loggedIn && (
-          <button type="button" className="button secondary" onClick={() => setChoosingShare(true)}>
-            <span aria-live="polite" className={styles.nowrap}>{shared?.copied ? `${t.linkCopied} ✓` : t.share}</span>
+          <button type="button" className="button secondary" disabled={savingFile} onClick={() => setChoosingShare(true)}>
+            <span aria-live="polite" className={styles.nowrap}>
+              {savingFile ? t.preparingFile : shared?.copied ? `${t.linkCopied} ✓` : t.share}
+            </span>
           </button>
         )}
         <button type="button" className="button danger" disabled={busy !== null} onClick={() => setConfirmingDelete(true)}>
